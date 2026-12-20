@@ -6,8 +6,9 @@ const sample0 = () => ({ id: 'ex', t: Date.now(), title: 'ตัวอย่า�
   { id: 2, k: 'oval', x: 312, y: 120, w: 48, h: 48, name: 'โต๊ะ', raw: [[312, 144], [336, 120], [360, 144], [336, 168], [312, 144]] }] });
 const blank = () => ({ id: 'n' + Date.now(), t: Date.now(), title: '', text: '', inks: [], cell: 0.5, shapes: [] });
 
+let words = ['เตรียม', 'ผล', 'Lab', 'cut', 'bale'];
 let notes, cur, view = 'write', canSave = true;
-let strokes = [], busy = false, timer = 0, last = null, asker = null;
+let strokes = [], timer = 0, last = null, draft = false, seq = 0;
 let tool = 'draw', picked = null, showDims = true, cam = { x: 0, y: 0, z: 1 }, undoLog = [], live = null;
 
 // เก็บใน IndexedDB ของเครื่อง เขียนทีละครั้งตามลำดับ
@@ -16,7 +17,7 @@ const tx = async (mode, f) => { const st = (await dbp).transaction('kv', mode), 
 let saveT = 0;
 function flush() {
   clearTimeout(saveT); saveT = 0;
-  return tx('readwrite', o => o.put({ notes, cur: cur.id }, 'all')).then(() => { canSave = true; }, () => { canSave = false; $('lmsg').textContent = 'เก็บข้อมูลลงเครื่องไม่ได้ กดสำรองข้อมูลก่อนปิดแอป'; say('เก็บข้อมูลลงเครื่องไม่ได้ ไปหน้าบันทึกแล้วกดสำรองข้อมูล'); });
+  return tx('readwrite', o => o.put({ notes, cur: cur.id, words }, 'all')).then(() => { canSave = true; }, () => { canSave = false; $('lmsg').textContent = 'เก็บข้อมูลลงเครื่องไม่ได้ กดสำรองข้อมูลก่อนปิดแอป'; say('เก็บข้อมูลลงเครื่องไม่ได้ ไปหน้าบันทึกแล้วกดสำรองข้อมูล'); });
 }
 function save() { if (!saveT) saveT = setTimeout(flush, 250); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) flush(); });
@@ -40,6 +41,7 @@ let pen = null, t0 = 0;
 $('pad').onpointerdown = e => {
   if (pen !== null) return;
   e.preventDefault(); document.activeElement?.blur(); clearTimeout(timer);
+  if (!draft) forget();
   pen = e.pointerId; $('pad').setPointerCapture(pen);
   if (!strokes.length) t0 = e.timeStamp;
   strokes.push([at(e, cv)]); paint();
@@ -55,39 +57,63 @@ $('pad').onpointermove = e => {
 $('pad').onpointerup = $('pad').onpointercancel = e => {
   if (e.pointerId !== pen) return;
   pen = null;
-  if ($('auto').checked) timer = setTimeout(read, 1300);
+  wait();
 };
 function at(e, el) { const r = el.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top), Math.max(0, Math.round(e.timeStamp - t0))]; }
 
-function put(t) { // ใส่ที่ท้ายข้อความ
+function put(t) { // ใส่ที่ท้ายข้อความ เว้นวรรคจากของเดิมให้
+  if (t.trim() && /\S$/.test(cur.text)) cur.text += ' ';
   const from = cur.text.length;
   cur.text += t; $('text').value = cur.text; $('text').scrollTop = 1e6;
   touch(); return from;
 }
 function take(st) { strokes = strokes.filter(s => !st.includes(s)); paint(); drawInks(); touch(); }
 const padSize = () => [cv.clientWidth, cv.clientHeight];
-async function read() {
-  if (busy || pen !== null) return;
+/* เขียนแล้วหยุดครู่เดียว ข้อความขึ้นเป็นร่าง (draft) และอ่านใหม่ทั้งช่องทุกครั้งที่เขียนเพิ่ม
+   หยุดนานขึ้นจึงจบคำแล้วล้างช่องให้ */
+const READ_MS = 450, DONE_MS = 1800;
+function wait() { clearTimeout(timer); if ($('auto').checked && strokes.length) timer = setTimeout(() => read(), READ_MS); }
+function setDraft(t) { // แทนที่ร่างเดิม หรือเริ่มร่างใหม่ที่ท้ายข้อความ
+  if (draft) { cur.text = cur.text.slice(0, last.from) + t + cur.text.slice(last.from + last.len); $('text').value = cur.text; $('text').scrollTop = 1e6; touch(); return last.from; }
+  draft = true; return put(t);
+}
+function commit() { // จบคำ: เก็บลายมือแล้วล้างช่อง
+  clearTimeout(timer); seq++;
+  if (!draft) return;
+  draft = false;
+  cur.inks.push({ st: strokes, text: cur.text.slice(last.from, last.from + last.len) });
+  strokes = []; paint(); drawInks(); touch();
+}
+function dropDraft() {
+  seq++; clearTimeout(timer);
+  if (draft) { cur.text = cur.text.slice(0, last.from) + cur.text.slice(last.from + last.len); $('text').value = cur.text; touch(); }
+  draft = false; forget();
+}
+async function read(done = false) {
+  clearTimeout(timer);
+  if (pen !== null) return;
   if (!strokes.length) return say('ยังไม่มีลายมือ ลองเขียนในช่องก่อน');
-  if (!navigator.onLine) return later();
-  const st = strokes.slice(), note = cur;
-  busy = true; $('read').textContent = 'กำลังอ่าน…'; say(''); $('keep')?.remove();
+  if (!navigator.onLine) { if (done) return later(); timer = setTimeout(later, DONE_MS); return; }
+  const my = ++seq, st = strokes.slice();
+  if (!draft) say('กำลังอ่าน…');
   try {
-    const opts = await readInk(st, lang, padSize());
-    if (cur !== note) return;
-    if (!opts.length) return say('อ่านไม่ออก ลองเขียนตัวใหญ่ขึ้นหรือสั้นลง ลายมือยังอยู่');
-    const from = put(opts[0]);
-    last = { from, len: opts[0].length, opts: opts.slice(0, 6), now: opts[0] };
-    cur.inks.push({ st, text: opts[0] }); take(st); drawAlts();
-    say('ได้ข้อความแล้ว ถ้าผิดแตะคำอื่น หรือแก้ในข้อความ');
+    const segs = await readWords(st, lang, words);
+    if (my !== seq) return; // มีเส้นใหม่หรือเปลี่ยนหน้าไปแล้ว
+    if (!segs.length) return say('อ่านไม่ออก ลองเขียนตัวใหญ่ขึ้น ลายมือยังอยู่');
+    const t = joinWords(segs), from = setDraft(t);
+    last = { from, len: t.length, segs }; drawAlts();
+    say('ถ้าผิดแตะคำอื่นได้');
+    if (done) commit(); else if (pen === null) timer = setTimeout(commit, DONE_MS);
   } catch {
+    if (my !== seq) return;
     say('ต่อกับตัวอ่านลายมือไม่ได้ ลายมือยังอยู่ ');
     const b = document.createElement('button'); b.id = 'keep'; b.textContent = 'เก็บไว้แปลงทีหลัง'; b.onclick = later; $('msg').append(b);
-  } finally { busy = false; $('read').textContent = 'แปลงเป็นข้อความ'; }
+  }
 }
 // ไม่มีเน็ต: ใส่ที่ว่างไว้ในข้อความ แล้วแปลงแทนที่เมื่อมีเน็ต
 function later() {
   if (!strokes.length) return;
+  dropDraft();
   const st = strokes.slice(); let n = 1;
   while (cur.inks.some(i => i.wait === tag(n)) || cur.text.includes(tag(n))) n++;
   put(tag(n)); cur.inks.push({ st, wait: tag(n), lang, size: padSize() });
@@ -100,12 +126,12 @@ async function catchUp() {
   catching = true;
   try {
     for (const n of notes.slice()) for (const k of n.inks.filter(i => i.wait)) {
-      const o = await readInk(k.st, k.lang, k.size);
-      if (!o.length || !notes.includes(n) || !k.wait) continue;
-      const at = n.text.indexOf(k.wait);
-      if (at >= 0) n.text = n.text.slice(0, at) + o[0] + n.text.slice(at + k.wait.length);
-      k.text = o[0]; delete k.wait; save();
-      if (n === cur) { const f = $('text'), c = f.selectionStart; f.value = cur.text; if (document.activeElement === f) f.setSelectionRange(c, c); forget(); drawInks(); }
+      const o = joinWords(await readWords(k.st, k.lang, words));
+      if (!o || !notes.includes(n) || !k.wait) continue;
+      const at = n.text.indexOf(k.wait), was = k.wait.length;
+      if (at >= 0) n.text = n.text.slice(0, at) + o + n.text.slice(at + k.wait.length);
+      k.text = o; delete k.wait; save();
+      if (n === cur) { const f = $('text'), c = f.selectionStart; f.value = cur.text; if (document.activeElement === f) f.setSelectionRange(c, c); if (last && at >= 0 && at < last.from) last.from += o.length - was; drawInks(); }
     }
   } catch { /* ยังต่อไม่ได้ รอรอบหน้า */ } finally { catching = false; }
 }
@@ -114,15 +140,20 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) catc
 let lang = 'th';
 $('lang').onclick = () => { lang = lang === 'th' ? 'en' : 'th'; $('lang').textContent = lang === 'th' ? 'ไทย' : 'อังกฤษ'; };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(cur.text); say('คัดลอกข้อความแล้ว'); } catch { say('คัดลอกไม่ได้ แตะค้างที่ข้อความแล้วเลือกคัดลอก'); } };
-function drawAlts() {
-  $('alts').hidden = !last || last.opts.length < 2;
-  $('alts').innerHTML = last ? last.opts.map((o, i) => `<button data-i="${i}" aria-pressed="${o === last.now}">${esc(o)}</button>`).join('') : '';
+function drawAlts() { // ตัวเลือกแยกทีละคำ
+  $('alts').hidden = !last || last.segs.every(w => w.opts.length < 2);
+  $('alts').innerHTML = last ? last.segs.map((w, n) => `<div class="seg" role="group" aria-label="คำที่ ${n + 1}">${w.opts.slice(0, 5).map((o, i) => `<button data-n="${n}" data-i="${i}" aria-pressed="${o === w.now}">${esc(o)}</button>`).join('')}</div>`).join('') : '';
 }
 $('alts').onclick = e => {
-  const i = e.target.dataset.i; if (i === undefined || !last) return;
-  const o = last.opts[i];
-  cur.text = cur.text.slice(0, last.from) + o + cur.text.slice(last.from + last.len);
-  last.len = o.length; last.now = o; $('text').value = cur.text; touch(); drawAlts();
+  const { i, n } = e.target.dataset; if (i === undefined || !last) return;
+  if (draft) commit();
+  const w = last.segs[n], x = $('alts').scrollLeft; if (w.now === w.opts[i]) return;
+  w.now = w.opts[i];
+  if (w.now.length > 1 && !/^[\d\s.,]+$/.test(w.now) && !words.includes(w.now)) words.push(w.now); // จำคำที่ผู้ใช้เลือกเอง
+  const t = joinWords(last.segs);
+  cur.text = cur.text.slice(0, last.from) + t + cur.text.slice(last.from + last.len);
+  last.len = t.length; $('text').value = cur.text; touch(); drawAlts(); $('alts').scrollLeft = x;
+  say(`เปลี่ยนเป็น "${w.now}" แล้ว`);
 };
 function drawInks() {
   $('inks').hidden = !cur.inks.length;
@@ -132,12 +163,17 @@ function drawInks() {
   }).join('') : '';
 }
 const forget = () => { last = null; drawAlts(); };
-$('read').onclick = () => { clearTimeout(timer); read(); };
-$('iundo').onclick = () => { strokes.pop(); paint(); };
-$('iclear').onclick = () => { strokes = []; paint(); say(''); };
-$('sp').onclick = () => put(' ');
-$('nl').onclick = () => put('\n');
-$('bs').onclick = () => { cur.text = Array.from(cur.text).slice(0, -1).join(''); $('text').value = cur.text; forget(); touch(); };
+$('read').onclick = () => { if (draft && pen === null) { commit(); say(''); } else read(true); };
+$('auto').onchange = () => { try { localStorage.setItem('khianwad-auto', $('auto').checked ? 1 : 0); } catch {} if (!$('auto').checked) clearTimeout(timer); label(); };
+const label = () => { $('read').textContent = $('auto').checked ? 'จบคำ เขียนต่อ' : 'แปลงเป็นข้อความ'; };
+try { if (localStorage.getItem('khianwad-auto') === '0') $('auto').checked = false; } catch {}
+label();
+$('iundo').onclick = () => { strokes.pop(); paint(); if (strokes.length) { seq++; wait(); } else dropDraft(); };
+$('iclear').onclick = () => { strokes = []; dropDraft(); paint(); say(''); };
+$('sp').onclick = () => { commit(); put(' '); };
+$('nl').onclick = () => { commit(); put('\n'); };
+$('bs').onclick = () => { commit(); cur.text = Array.from(cur.text).slice(0, -1).join(''); $('text').value = cur.text; forget(); touch(); };
+$('text').onfocus = () => commit();
 $('text').oninput = () => { cur.text = $('text').value; forget(); touch(); };
 $('title').oninput = () => { cur.title = $('title').value; touch(); };
 
@@ -294,6 +330,7 @@ $('list').onclick = e => {
   drawList();
 };
 function open(n) {
+  if (cur) commit();
   cur = n; strokes = []; undoLog = []; picked = null; $('sel').hidden = true; cam = { x: 0, y: 0, z: 1 };
   $('title').value = n.title; $('text').value = n.text; $('cell').value = String(n.cell);
   forget(); drawInks(); say(''); paint();
@@ -308,7 +345,7 @@ function go(v) {
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => go(b.dataset.v));
 
 /* ---------- สำรอง นำเข้า พิมพ์ ติดตั้ง ---------- */
-$('bak').onclick = async () => { if (await give(new Blob([JSON.stringify({ app: 'khianwad', v: 1, notes })], { type: 'application/json' }), `khianwad-backup-${day()}.json`)) $('lmsg').textContent = `สำรอง ${notes.length} บันทึกแล้ว`; };
+$('bak').onclick = async () => { if (await give(new Blob([JSON.stringify({ app: 'khianwad', v: 1, notes, words })], { type: 'application/json' }), `khianwad-backup-${day()}.json`)) $('lmsg').textContent = `สำรอง ${notes.length} บันทึกแล้ว`; };
 $('imp').onclick = () => $('file').click();
 // ไฟล์ที่นำเข้าอาจถูกแก้มา จึงรับเฉพาะรูปแบบที่รู้จัก
 const N = (v, d = 0) => Number.isFinite(+v) ? +v : d, S = v => typeof v === 'string' ? v : '', L = v => Array.isArray(v) ? v : [];
@@ -330,9 +367,13 @@ $('file').onchange = async () => {
     const d = JSON.parse(await f.text()); if (d.app !== 'khianwad' || !Array.isArray(d.notes)) throw 0;
     let add = 0, upd = 0;
     for (const n of d.notes.map(clean)) { const i = notes.findIndex(x => x.id === n.id); if (i < 0) { notes.push(n); add++; } else if (n.t > notes[i].t) { const was = notes[i] === cur; notes[i] = n; if (was) open(n); upd++; } }
+    setWords(words.concat(L(d.words).map(S)));
     save(); drawList(); $('lmsg').textContent = `นำเข้าแล้ว เพิ่ม ${add} อัปเดต ${upd} บันทึก`; catchUp();
   } catch { $('lmsg').textContent = 'ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอปเขียนวาด'; }
 };
+const setWords = a => { words = [...new Set(a.map(w => w.trim()).filter(Boolean))].slice(0, 500); };
+$('vocab').onclick = () => { const p = $('vbox'); p.hidden = !p.hidden; $('vocab').setAttribute('aria-pressed', !p.hidden); if (!p.hidden) $('words').value = words.join('\n'); };
+$('words').oninput = () => { setWords($('words').value.split('\n')); save(); };
 $('pdf').onclick = () => {
   const b = cur.shapes.length ? all() : null, was = picked; picked = null;
   $('print').innerHTML = `<h1>${esc(cur.title || 'บันทึก')}</h1><p>${esc(cur.text)}</p>` + (b ? `<svg width="${b.w * 1.5}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}">${cur.shapes.map(s => shapeSvg(s, showDims, 14)).join('').replace(/var\(--(ink|bt)\)/g, '#111')}</svg>` : '');
@@ -346,6 +387,7 @@ $('inst').onclick = async () => { if (!ask) return; ask.prompt(); await ask.user
 async function start() {
   let d = null;
   try { d = await tx('readonly', o => o.get('all')); } catch { canSave = false; }
+  if (Array.isArray(d?.words)) setWords(d.words.map(S));
   notes = d?.notes?.length ? d.notes : [sample0()];
   open(notes.find(n => n.id === d?.cur) || notes[0]);
   go('write');
