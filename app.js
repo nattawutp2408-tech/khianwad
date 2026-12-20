@@ -1,6 +1,6 @@
 const ICONS = {
   back: 'M15 5l-7 7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01', plus: 'M12 5v14M5 12h14', search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
-  pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', key: 'M3 7h18v10H3zM7 10.5h.01M11 10.5h.01M15 10.5h.01M8 14h8', mic: 'M12 4a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0v-5A2.5 2.5 0 0 1 12 4zM6 11a6 6 0 0 0 12 0M12 17v3', shape: 'M4 5h10v9H4zM10 17a5 5 0 1 0 10 0 5 5 0 1 0-10 0',
+  pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', key: 'M3 7h18v10H3zM7 10.5h.01M11 10.5h.01M15 10.5h.01M8 14h8', wave: 'M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4', mic: 'M12 4a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0v-5A2.5 2.5 0 0 1 12 4zM6 11a6 6 0 0 0 12 0M12 17v3', shape: 'M4 5h10v9H4zM10 17a5 5 0 1 0 10 0 5 5 0 1 0-10 0',
   play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', stop: 'M7 7h10v10H7z', x: 'M6 6l12 12M18 6L6 18', check: 'M4 4h16v16H4zM8 12l3 3 5-6', empty: 'M4 4h16v16H4z', pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', cam: 'M4 8h4l1.5-2h5L16 8h4v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', img: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5', tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01'
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
@@ -40,7 +40,7 @@ $('find').onclick = () => { const b = $('qbox'); b.hidden = !b.hidden; if (b.hid
 $('list').onclick = e => { const b = e.target.closest('[data-o]'); if (b) openNote(DB.notes.find(n => n.id === b.dataset.o), ''); };
 function create(p) { const n = newNote(); if (filter) n.tags = [filter]; DB.notes.push(n); openNote(n, p); }
 $('new').onclick = () => create('write');
-$('newmic').onclick = () => { create('voice'); vmode = 'text'; listen(); };
+$('newmic').onclick = () => { create('voice'); };
 $('gear').onclick = () => go('set');
 
 /* ---------- หนึ่งบันทึก ---------- */
@@ -208,9 +208,9 @@ function setPanel(p) {
 }
 document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { if (typing) endType(); const p = panel === b.dataset.p ? '' : b.dataset.p; setPanel(p); if (p) writable(); tgt = null; renderNote(); });
 $('type').onclick = () => { commit(); tgt = null; setPanel(''); const b = writable(); renderNote(); startType(b.id, pos ?? b.text.length); };
-$('dodraw').onclick = () => { if (typing) endType(); setPanel(''); const b = { id: uid(), k: 'draw', shapes: [], cell: 0.5 }; addBlock(b); D = b; go('draw'); startDraw(b); };
+$('dodraw').onclick = () => { if (typing) endType(); setPanel(''); const b = newDraw(); addBlock(b); D = b; go('draw'); startDraw(b); };
 function endDraw() { const d = D; D = null; if (d && !d.shapes.length && cur) { cur.blocks = cur.blocks.filter(b => b !== d); act = null; } save(); }
-$('dcancel').onclick = () => { Object.assign(D, JSON.parse(before)); window.history.back(); };
+$('dcancel').onclick = () => { unpack(before); window.history.back(); };
 
 /* ---------- พิมพ์ ---------- */
 function startType(id, a = null, n = 0) {
@@ -265,6 +265,7 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e =
 
 /* ---------- เพิ่ม ---------- */
 $('add').onclick = () => { if (typing) endType(); commit(); $('d-add').showModal(); };
+$('a-rec').onclick = () => { $('d-add').close(); writable(); setPanel('voice'); renderNote(); startVoice('rec'); };
 $('a-check').onclick = () => {
   $('d-add').close(); const b = blk(act);
   if (b?.k === 'text' && !b.text.trim()) { b.k = 'check'; b.text = ''; b.done = false; touch(); renderNote(); } else addBlock({ id: uid(), k: 'check', text: '', done: false });
@@ -298,7 +299,7 @@ item('m-share', async () => { if (!navigator.share) return toast('เครื�
 item('m-png', async () => { try { const f = []; for (const b of cur.blocks) if (b.k === 'draw' && b.shapes.length) f.push(new File([await drawPng(b)], `sketch-${stamp()}-${f.length + 1}.png`, { type: 'image/png' })); await give(f); } catch { toast('ส่งออกรูปไม่ได้'); } });
 item('m-lang', () => { DB.lang = DB.lang === 'th' ? 'en' : 'th'; save(); toast(`เปลี่ยนเป็นภาษา${DB.lang === 'th' ? 'ไทย' : 'อังกฤษ'}แล้ว`); });
 item('m-pdf', async () => {
-  const h = []; for (const b of cur.blocks) h.push(isW(b) ? `<p>${b.k === 'check' ? (b.done ? '☑ ' : '☐ ') : ''}${esc(b.text)}</p>` : b.k === 'img' ? `<img src="${await urlOf(b.m)}">` : b.k === 'draw' && b.shapes.length ? drawSvg(b, '').replace(/var\(--(ink|bt)\)/g, '#111') : b.k === 'audio' ? `<p>[เสียง ${clock(b.dur)}]</p>` : '');
+  const h = []; for (const b of cur.blocks) h.push(isW(b) ? `<p>${b.k === 'check' ? (b.done ? '☑ ' : '☐ ') : ''}${esc(b.text)}</p>` : b.k === 'img' ? `<img src="${await urlOf(b.m)}">` : b.k === 'draw' && b.shapes.length ? drawSvg(b, '').replace(/var\(--(ink|bt|dim)\)/g, '#111') : b.k === 'audio' ? `<p>[เสียง ${clock(b.dur)}]</p>` : '');
   $('print').innerHTML = `<h1>${esc(cur.title || 'บันทึก')}</h1>${h.join('')}`; await Promise.all([...$('print').querySelectorAll('img')].map(i => i.decode().catch(() => {}))); window.print();
 });
 item('m-del', () => { const n = cur; leaveNote(); DB.notes = DB.notes.filter(x => x !== n); save(); window.history.back(); toast('ลบบันทึกแล้ว', () => { DB.notes.push(n); save(); if (view === 'list') drawList(); }); });

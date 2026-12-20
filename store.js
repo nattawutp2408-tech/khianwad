@@ -41,10 +41,14 @@ const newNote = () => ({ id: uid(), t: Date.now(), title: '', tags: [], pin: fal
 const N = (v, d = 0) => Number.isFinite(+v) ? +v : d, T = v => typeof v === 'string' ? v : '', A = v => Array.isArray(v) ? v : [];
 const ID = v => /^[\w-]{1,60}$/.test(v) ? v : uid();
 const pts = v => A(v).map(a => A(a).slice(0, 3).map(x => N(x))).filter(a => a.length >= 2);
-const CELLS = [0.01, 0.1, 0.5, 1], cellOf = v => CELLS.includes(v) ? v : 0.5;
+const cellOf = v => N(v) > 1e-7 && N(v) < 1e5 ? N(v) : 0.5;
+const newDraw = () => ({ id: uid(), k: 'draw', shapes: [], cell: 0.5, unit: 'ซม.', old: false });
+// old = รูปจากรุ่นก่อนที่ยังไม่ได้แยกว่าด้านไหนใส่ขนาดเอง
+const drawOf = b => { const c = cellOf(b.cell); return { shapes: cleanShapes(b.shapes), cell: c, unit: ['มม.', 'ซม.', 'ม.'].includes(b.unit) ? b.unit : c < 0.5 ? 'ซม.' : 'ม.', old: b.unit ? !!b.old : true }; };
 const cleanShapes = v => A(v).map((s, i) => {
-  const o = { id: N(s?.id, i + 1), k: s?.k, name: T(s?.name), raw: pts(s?.raw) };
-  if (o.k === 'rect' || o.k === 'oval') Object.assign(o, { x: N(s.x), y: N(s.y), w: Math.max(1, N(s.w, 24)), h: Math.max(1, N(s.h, 24)) });
+  const o = { id: N(s?.id, i + 1), k: s?.k, name: T(s?.name), raw: pts(s?.raw), fix: {} };
+  for (const k of Object.keys(s?.fix || {})) if (/^(w|h|\d{1,3})$/.test(k)) o.fix[k] = 1;
+  if (o.k === 'rect' || o.k === 'oval') Object.assign(o, { x: N(s.x), y: N(s.y), w: Math.max(1e-3, N(s.w, 24)), h: Math.max(1e-3, N(s.h, 24)) });
   else if (o.k === 'poly' || o.k === 'free') { o.v = pts(s.v).map(a => a.slice(0, 2)); o.closed = !!s.closed; if (o.v.length < 2) return null; } else return null;
   return o.raw.length ? o : null;
 }).filter(Boolean);
@@ -53,7 +57,7 @@ function cleanNote(n) {
   const o = { ...newNote(), id: ID(n?.id), t: N(n?.t, Date.now()), title: T(n?.title) };
   if (!Array.isArray(n?.blocks)) { // รุ่น 1 และ 2
     if (T(n?.text).trim()) o.blocks.push({ id: uid(), k: 'text', text: n.text });
-    const sh = cleanShapes(n?.shapes); if (sh.length) o.blocks.push({ id: uid(), k: 'draw', shapes: sh, cell: cellOf(n.cell) });
+    const sh = cleanShapes(n?.shapes); if (sh.length) o.blocks.push({ id: uid(), k: 'draw', ...drawOf(n) });
     o.wait = cleanWait(n?.inks);
     return o;
   }
@@ -65,7 +69,7 @@ function cleanNote(n) {
     if (b?.k === 'check') return { id, k: 'check', text: T(b.text), done: !!b.done };
     if (b?.k === 'img') return { id, k: 'img', m: ID(b.m) };
     if (b?.k === 'audio') return { id, k: 'audio', m: ID(b.m), dur: Math.max(0, N(b.dur)) };
-    if (b?.k === 'draw') return { id, k: 'draw', shapes: cleanShapes(b.shapes), cell: cellOf(b.cell) };
+    if (b?.k === 'draw') return { id, k: 'draw', ...drawOf(b) };
   }).filter(Boolean);
   return o;
 }
@@ -77,7 +81,7 @@ async function loadAll() {
   if (old) { DB.notes = A(old.notes).map(cleanNote).filter(n => n.title || n.blocks.length); if (old.words) setWords(DB.words.concat(A(old.words).map(T))); }
   else DB.notes = [{ ...newNote(), title: 'ลองใช้แอป', blocks: [
     { id: uid(), k: 'text', text: 'แตะคำไหนก็ได้เพื่อแก้' }, { id: uid(), k: 'check', text: 'กด เขียน แล้วเขียนด้วยนิ้ว', done: false }, { id: uid(), k: 'check', text: 'กด พูด แล้วพูดให้เป็นข้อความ', done: false },
-    { id: uid(), k: 'draw', cell: 0.5, shapes: [{ id: 1, k: 'rect', x: 48, y: 48, w: 96, h: 48, name: 'ตัวอย่าง', raw: [[48, 48], [144, 48], [144, 96], [48, 96], [48, 48]] }] }] }];
+    { ...newDraw(), cell: 0.3, shapes: [{ id: 1, k: 'rect', x: 48, y: 48, w: 96, h: 48, name: 'ตัวอย่าง', fix: { w: 1, h: 1 }, raw: [[48, 48], [144, 48], [144, 96], [48, 96], [48, 48]] }] }] }];
   save();
 }
 async function sweep() { // ลบรูปและเสียงที่ไม่มีบันทึกไหนใช้แล้ว

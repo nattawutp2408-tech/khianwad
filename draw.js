@@ -1,108 +1,189 @@
-// หน้าวาดแบบเต็มจอ: แก้ที่ D ซึ่งเป็นรูปหนึ่งรูปในบันทึก
+/* หน้าวาดแบบเต็มจอ: แก้ที่ D ซึ่งเป็นรูปหนึ่งรูปในบันทึก
+   D.cell = เมตรต่อ 1 ช่อง  s.fix = ด้านที่ผู้ใช้ใส่ขนาดเอง
+   ขนาดแรกที่ใส่กำหนดมาตราส่วนทั้งรูป (รูปไม่ขยาย) ขนาดถัดไปจึงปรับความยาวตามมาตราส่วนนั้น */
 const path = s => 'M' + s.map(p => p[0] + ' ' + p[1]).join('L') + (s.length < 2 ? 'l.1 0' : '');
-function shapeSvg(s, cell, { dims = true, names = true, on = false, size = 14 } = {}) {
-  const cm = cell < 0.5, per = cell * (cm ? 100 : 1) / G, lab = v => (v * per).toFixed(cm ? 1 : 2) + (cm ? ' ซม.' : ' ม.');
-  const b = bounds(s), X = (x, y, t, c, a = 'middle') => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${a}" fill="var(--${c})">${esc(t)}</text>`;
-  const st = `fill="none" stroke="var(--${on ? 'red' : 'ink'})" stroke-width="${s.k === 'free' ? 2.5 : 3}" stroke-linejoin="round" stroke-linecap="round"`;
+
+const UNITS = { 'มม.': 0.001, 'ซม.': 0.01, 'ม.': 1 };
+const fixed = d => d.shapes.reduce((n, s) => n + Object.keys(s.fix || {}).length, 0);
+const fmt = (d, len) => { const v = len / G * d.cell / UNITS[d.unit], k = d.unit === 'ม.' ? 2 : d.unit === 'ซม.' ? 1 : 0; return String(+v.toFixed(k)); };
+// ทุกด้านที่ใส่ขนาดได้ของรูปหนึ่ง พร้อมตำแหน่งป้าย
+function sides(s, z) {
+  const b = bounds(s);
+  if (s.k === 'rect') return [{ k: 'w', len: s.w, x: b.x + b.w / 2, y: b.y - z * 0.6 }, { k: 'h', len: s.h, x: b.x + b.w + z * 0.5, y: b.y + b.h / 2 + z / 3, a: 'start' }];
+  if (s.k === 'oval') return s.w === s.h ? [{ k: 'w', len: s.w, x: b.x + b.w / 2, y: b.y + b.h + z * 1.3, pre: '⌀ ' }] : [{ k: 'w', len: s.w, x: b.x + b.w / 2, y: b.y - z * 0.6 }, { k: 'h', len: s.h, x: b.x + b.w + z * 0.5, y: b.y + b.h / 2 + z / 3, a: 'start' }];
+  if (s.k !== 'poly') return [];
+  const v = s.closed ? s.v.concat([s.v[0]]) : s.v, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  return v.slice(1).map((q, i) => {
+    const p = v[i], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, up = Math.abs(q[0] - p[0]) < Math.abs(q[1] - p[1]);
+    return up ? { k: String(i), len: dist(p, q), x: mx + (mx < cx ? -1 : 1) * z * 0.5, y: my + z / 3, a: mx < cx ? 'end' : 'start' } : { k: String(i), len: dist(p, q), x: mx, y: my + (my > cy ? z * 1.3 : -z * 0.6) };
+  });
+}
+function shapeSvg(s, d, { dims = true, names = true, on = false, z = 14, w = 3, tags = null } = {}) {
+  const b = bounds(s), X = (x, y, t, c, a = 'middle', g = '') => `<text x="${x}" y="${y}" font-size="${z}" style="stroke-width:${z * 0.3}" text-anchor="${a}" fill="var(--${c})" ${g}>${esc(t)}</text>`;
+  const st = `fill="none" stroke="var(--${on ? 'bt' : 'ink'})" stroke-width="${s.k === 'free' ? w * 0.85 : w}" stroke-linejoin="round" stroke-linecap="round"`;
   let o = '';
   if (s.k === 'rect') o = `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" ${st}/>`;
   else if (s.k === 'oval') o = `<ellipse cx="${s.x + s.w / 2}" cy="${s.y + s.h / 2}" rx="${s.w / 2}" ry="${s.h / 2}" ${st}/>`;
   else if (s.k === 'poly') o = `<path d="${path(s.v)}${s.closed ? 'Z' : ''}" ${st}/>`;
-  else { let d = 'M' + s.v[0].join(' '); for (let i = 1; i < s.v.length - 1; i++) d += `Q${s.v[i].join(' ')} ${(s.v[i][0] + s.v[i + 1][0]) / 2} ${(s.v[i][1] + s.v[i + 1][1]) / 2}`; o = `<path d="${d}L${s.v[s.v.length - 1].join(' ')}" ${st}/>`; }
-  if (dims) {
-    if (s.k === 'rect') o += X(b.x + b.w / 2, b.y - 7, lab(b.w), 'bt') + X(b.x + b.w + 6, b.y + b.h / 2 + size / 3, lab(b.h), 'bt', 'start');
-    if (s.k === 'oval') o += X(b.x + b.w / 2, b.y + b.h + size + 5, b.w === b.h ? '⌀ ' + lab(b.w) : lab(b.w) + ' × ' + lab(b.h), 'bt');
-    if (s.k === 'poly') { const v = s.closed ? s.v.concat([s.v[0]]) : s.v; for (let i = 1; i < v.length; i++) { const up = Math.abs(v[i][0] - v[i - 1][0]) < Math.abs(v[i][1] - v[i - 1][1]); o += X((v[i][0] + v[i - 1][0]) / 2 + (up ? 6 : 0), (v[i][1] + v[i - 1][1]) / 2 + (up ? size / 3 : -7), lab(dist(v[i], v[i - 1])), 'bt', up ? 'start' : 'middle'); } }
+  else { let p = 'M' + s.v[0].join(' '); for (let i = 1; i < s.v.length - 1; i++) p += `Q${s.v[i].join(' ')} ${(s.v[i][0] + s.v[i + 1][0]) / 2} ${(s.v[i][1] + s.v[i + 1][1]) / 2}`; o = `<path d="${p}L${s.v[s.v.length - 1].join(' ')}" ${st}/>`; }
+  const known = fixed(d) || d.old;
+  if (dims) for (const e of sides(s, z)) {
+    const mine = s.fix?.[e.k]; if (!known && !on) continue; if (known && !mine && !on && !d.old) continue; // ด้านที่ยังไม่ได้ใส่ขนาด แสดงเฉพาะตอนเลือกรูปนั้น
+    const t = known ? `${mine ? '' : '≈ '}${e.pre || ''}${fmt(d, e.len)} ${d.unit}` : 'ใส่ขนาด';
+    o += X(e.x, e.y, t, mine ? 'bt' : 'dim', e.a, on ? 'text-decoration="underline"' : '');
+    if (tags) { const wd = t.length * z * 0.56; tags.push({ s, k: e.k, x: e.a === 'start' ? e.x : e.a === 'end' ? e.x - wd : e.x - wd / 2, y: e.y - z, w: wd, h: z * 1.3 }); }
   }
-  if (names && s.name) o += X(b.x + b.w / 2, b.y + b.h / 2 + size / 3 + (isLine(s) ? size * 1.4 : 0), s.name, 'ink');
+  if (names && s.name) o += X(b.x + b.w / 2, b.y + b.h / 2 + z / 3 + (isLine(s) ? z * 1.5 : 0), s.name, 'ink');
   return o;
 }
-function frame(d, pad = 1) { const b = box(d.shapes.flatMap(s => { const q = bounds(s); return [[q.x, q.y], [q.x + q.w, q.y + q.h]]; })); return { x: b.x - 70 * pad, y: b.y - 40 * pad, w: b.w + 140 * pad, h: b.h + 80 * pad }; }
-function drawSvg(d, cls, small) { const b = frame(d, small ? 0.15 : 1); return `<svg class="${cls}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" ${small ? '' : `style="max-width:${Math.round(b.w * 1.3)}px"`} role="img" aria-label="รูปวาด">${d.shapes.map(s => shapeSvg(s, d.cell, { dims: !small, names: !small })).join('')}</svg>`; }
+function frame(d, px, py) { const b = box(d.shapes.flatMap(s => { const q = bounds(s); return [[q.x, q.y], [q.x + q.w, q.y + q.h]]; })), m = Math.max(b.w, b.h, 24); return { x: b.x - m * px, y: b.y - m * py, w: b.w + 2 * m * px, h: b.h + 2 * m * py }; }
+function drawSvg(d, cls, small) {
+  const b = small ? frame(d, 0.06, 0.06) : frame(d, 0.28, 0.12), z = Math.max(b.w, b.h * 1.2) / 24;
+  return `<svg class="${cls}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" role="img" aria-label="รูปวาด">${d.shapes.map(s => shapeSvg(s, d, { dims: !small, names: !small, z, w: z * (small ? 0.7 : 0.18) })).join('')}</svg>`;
+}
 async function drawPng(d) {
-  const b = frame(d), g = d.shapes.map(s => shapeSvg(s, d.cell)).join('').replace(/var\(--ink\)/g, '#141a2b').replace(/var\(--bt\)/g, '#1f48c9');
+  const b = frame(d, 0.28, 0.12), z = Math.max(b.w, b.h * 1.2) / 30, k = 1600 / Math.max(b.w, b.h), g = d.shapes.map(s => shapeSvg(s, d, { z, w: z * 0.18 })).join('').replace(/var\(--ink\)/g, '#141a2b').replace(/var\(--bt\)/g, '#1f48c9').replace(/var\(--dim\)/g, '#56607a');
   const im = new Image();
-  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${b.w * 3}" height="${b.h * 3}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" font-family="sans-serif"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff"/>${g}</svg>`);
+  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${b.w * k}" height="${b.h * k}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" font-family="sans-serif"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff"/>${g}</svg>`);
   await im.decode();
   const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0);
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 
-let D = null, before = '', tool = 'draw', picked = null, cam = { x: 0, y: 0, z: 1 }, steps = [], line = null, grab = null, pinch = null;
-const bd = $('board'), fingers = new Map();
-const unitCm = () => D.cell < 0.5, per = () => D.cell * (unitCm() ? 100 : 1) / G, num = v => (v * per()).toFixed(unitCm() ? 1 : 2);
+let D = null, before = '', tool = 'draw', picked = null, cam = { x: 0, y: 0, z: 1 }, steps = [], redo = [], line = null, grab = null, pinch = null, tags = [];
+const bd = $('board'), fingers = new Map(), sel = () => D?.shapes.find(s => s.id === picked);
 const hintD = t => { $('dmsg').textContent = t; };
-function startDraw(b) {
-  D = b; before = JSON.stringify({ shapes: b.shapes, cell: b.cell }); steps = []; picked = null; setTool('draw');
-  $('cell').value = String(D.cell); $('sel').hidden = true; hintD('วาดเส้น สี่เหลี่ยม หรือวงกลม แล้วแตะรูปเพื่อใส่ขนาด'); requestAnimationFrame(fit);
-}
+const pack = () => JSON.stringify({ shapes: D.shapes, cell: D.cell, unit: D.unit, old: D.old });
+const mark = () => { steps.push(pack()); if (steps.length > 80) steps.shift(); redo = []; };
+const unpack = j => { Object.assign(D, JSON.parse(j)); $('cunit').value = D.unit; if (!sel()) picked = null; touch(); pick(picked); if (D.shapes.length) seeAll(); };
+function startDraw(b) { D = b; before = pack(); steps = []; redo = []; picked = null; $('cunit').value = D.unit; setTool('draw'); pick(null); requestAnimationFrame(fit); }
+const handles = s => s.k === 'poly' ? s.v.map((p, i) => ({ i, p })) : s.k === 'free' ? [] : [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b], i) => ({ i, p: [s.x + a * s.w, s.y + b * s.h] }));
 function paintD() {
-  if (!D) return; const W = bd.clientWidth / cam.z, H = bd.clientHeight / cam.z;
+  if (!D) return; const W = bd.clientWidth / cam.z, H = bd.clientHeight / cam.z, u = 1 / cam.z, s = sel(); tags = [];
+  let g = G; while (g * cam.z < 14) g *= 2; while (g * cam.z > 60) g /= 2;
   bd.setAttribute('viewBox', `${cam.x} ${cam.y} ${W} ${H}`);
-  bd.innerHTML = `<defs><pattern id="g" width="${G}" height="${G}" patternUnits="userSpaceOnUse"><path d="M${G} 0H0V${G}" fill="none" stroke="var(--grid)"/></pattern></defs><rect x="${cam.x}" y="${cam.y}" width="${W}" height="${H}" fill="url(#g)"/>` +
-    D.shapes.map(s => shapeSvg(s, D.cell, { on: s.id === picked, size: 14 / cam.z })).join('') + (line ? `<path d="${path(line)}" fill="none" stroke="var(--dim)" stroke-width="${3 / cam.z}" stroke-linecap="round"/>` : '');
+  bd.innerHTML = `<defs><pattern id="g" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><path d="M${g} 0H0V${g}" fill="none" stroke="var(--grid)" stroke-width="${u}"/></pattern></defs><rect x="${cam.x}" y="${cam.y}" width="${W}" height="${H}" fill="url(#g)"/>` +
+    D.shapes.map(q => shapeSvg(q, D, { on: q === s, z: 15 * u, w: 3 * u, tags })).join('') + (s ? handles(s).map(h => `<circle cx="${h.p[0]}" cy="${h.p[1]}" r="${8 * u}" fill="var(--bg)" stroke="var(--bt)" stroke-width="${3 * u}"/>`).join('') : '') +
+    (line ? `<path d="${path(line)}" fill="none" stroke="var(--dim)" stroke-width="${3 * u}" stroke-linecap="round"/>` : '');
+  $('dempty').hidden = D.shapes.length > 0 || !!line;
 }
-const sel = () => D?.shapes.find(s => s.id === picked);
-function pick(id) {
-  picked = id; const s = sel(); $('sel').hidden = !s;
-  if (s) { const b = bounds(s), ln = isLine(s); $('hl').hidden = ln; $('wt').textContent = ln ? 'ยาว' : 'กว้าง'; $('w').value = num(ln ? dist(...s.v) : b.w); $('h').value = num(b.h); $('unit').textContent = unitCm() ? 'ซม.' : 'ม.'; $('name').value = s.name || ''; }
-  paintD();
-}
-const mark = () => { steps.push(JSON.stringify(D.shapes)); if (steps.length > 60) steps.shift(); };
+function pick(id) { picked = id; const s = sel(); $('sel').hidden = !s; $('s-dim').hidden = !s || s.k === 'free'; paintD(); }
 const at2 = e => { const r = bd.getBoundingClientRect(); return [(e.clientX - r.left) / cam.z + cam.x, (e.clientY - r.top) / cam.z + cam.y]; };
 const find = p => D.shapes.filter(s => hit(s, p, 14 / cam.z)).sort((a, b) => { const x = bounds(a), y = bounds(b); return x.w * x.h - y.w * y.h; })[0];
+const edge = (s, p) => polyDist(p, s.v ? (s.closed ? s.v.concat([s.v[0]]) : s.v) : [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h], [s.x, s.y]]) < 16 / cam.z;
 const two = () => { const [a, b] = [...fingers.values()]; return { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 }; };
-function remove(id) { mark(); D.shapes = D.shapes.filter(s => s.id !== id); touch(); pick(null); hintD('ลบแล้ว กด ย้อน เพื่อเอากลับ'); }
+const corners = not => D.shapes.filter(s => s !== not && s.k !== 'free').flatMap(s => s.v || handles(s).map(h => h.p));
+function magnet(p, not) { // ปลายเส้นดูดเข้ามุมของรูปอื่นที่อยู่ใกล้
+  let m = 15 / cam.z, r = null; for (const c of corners(not)) { const d = dist(c, p); if (d < m) { m = d; r = c; } } return r && r.slice();
+}
+function scaleS(s, k) { const o = { ...s }; if (s.v) o.v = s.v.map(a => [a[0] * k, a[1] * k]); else for (const x of ['x', 'y', 'w', 'h']) o[x] = s[x] * k; return o; }
+const inView = (p, f) => scaleS(f(p.map(a => [a[0] * cam.z, a[1] * cam.z])), 1 / cam.z); // เดาทรงตามขนาดที่เห็นบนจอ
+
+/* ใส่ขนาดด้านหนึ่ง คืนข้อความถ้าทำไม่ได้ */
+function setSide(s, k, metres) {
+  const e = sides(s, 1).find(x => x.k === k); if (!e || !(e.len > 0)) return 'ใส่ขนาดด้านนี้ไม่ได้';
+  const only = fixed(D) === (s.fix?.[k] ? 1 : 0);
+  if (only) { mark(); D.cell = metres / (e.len / G); D.old = false; s.fix = { [k]: 1 }; return ''; }
+  const L = metres / D.cell * G;
+  if (L > e.len * 2000 || L < e.len / 2000) return 'ขนาดนี้ต่างจากรูปมากเกินไป ตรวจหน่วยอีกครั้ง';
+  if (!s.v) { mark(); if (s.k === 'oval' && s.w === s.h) s.w = s.h = L; else s[k] = L; s.fix = { ...s.fix, [k]: 1 }; return ''; }
+  const n = s.v.length, i = +k, a = s.v[i], c = s.v[(i + 1) % n], r = L / e.len - 1, dx = (c[0] - a[0]) * r, dy = (c[1] - a[1]) * r;
+  const v = s.v.map(p => p.slice()), fix = { ...s.fix }, along = j => { const p = s.v[j], q = s.v[(j + 1) % n], l = dist(p, q) || 1; return Math.abs((q[0] - p[0]) * dy - (q[1] - p[1]) * dx) < 1e-6 + 0.02 * l * Math.hypot(dx, dy); };
+  if (!s.closed) for (let j = i + 1; j < n; j++) v[j] = [v[j][0] + dx, v[j][1] + dy];
+  else { // รูปปิด: เลื่อนด้านถัดไปจนถึงด้านที่ขนานกัน แล้วให้ด้านนั้นยืดหรือหดแทน เลือกด้านที่ยังไม่ได้ใส่ขนาดก่อน
+    const par = []; for (let j = 1; j < n; j++) if (along((i + j) % n)) par.push(j);
+    const stop = par.find(j => !s.fix?.[(i + j) % n]) ?? par[0] ?? 1;
+    for (let j = 1; j <= stop; j++) { const q = (i + j) % n; v[q] = [v[q][0] + dx, v[q][1] + dy]; }
+    for (let j = 1; j < n; j++) { const p = (i + j) % n, q = (p + 1) % n, was = [s.v[q][0] - s.v[p][0], s.v[q][1] - s.v[p][1]], now = [v[q][0] - v[p][0], v[q][1] - v[p][1]]; if (was[0] * now[0] + was[1] * now[1] <= 0) return 'ขนาดนี้ทำให้ด้านอื่นไขว้กัน แก้ด้านตรงข้ามก่อน'; if (Math.abs(Math.hypot(...was) - Math.hypot(...now)) > 1e-6) delete fix[p]; }
+  }
+  mark(); s.v = v; s.fix = { ...fix, [k]: 1 }; return '';
+}
+function askSide(s, k) {
+  const e = sides(s, 1).find(x => x.k === k); if (!e) return; const d = $('d-dim'), known = fixed(D) || D.old; pick(s.id);
+  $('dq').textContent = { w: s.k === 'oval' && s.w === s.h ? 'เส้นผ่านศูนย์กลาง' : 'ความกว้าง', h: 'ความสูง' }[k] || 'ความยาวด้านนี้';
+  $('dv').value = known ? fmt(D, e.len) : ''; $('du').value = D.unit; $('de').textContent = fixed(D) ? '' : 'ขนาดแรกใช้กำหนดมาตราส่วน รูปบนจอจะไม่ขยาย'; d.showModal(); $('dv').focus(); $('dv').select();
+  $('df').onsubmit = ev => {
+    ev.preventDefault(); const v = parseFloat($('dv').value.replace(',', '.')); if (!(v > 0)) return void ($('de').textContent = 'ใส่ตัวเลขที่มากกว่า 0');
+    const err = setSide(s, k, v * UNITS[$('du').value]); if (err) return void ($('de').textContent = err);
+    D.unit = $('cunit').value = $('du').value; touch(); d.close(); seeAll(); pick(s.id); hintD('แตะตัวเลขเพื่อแก้ ลากจุดกลมเพื่อปรับ หรือวาดต่อได้เลย');
+  };
+}
+function seeAll() { const b = frame(D, 0, 0), W = bd.clientWidth / cam.z, H = bd.clientHeight / cam.z; if (b.x < cam.x || b.y < cam.y || b.x + b.w > cam.x + W || b.y + b.h > cam.y + H || Math.max(b.w / W, b.h / H) < 0.12) fit(); }
+
 bd.onpointerdown = e => {
   e.preventDefault(); document.activeElement?.blur(); bd.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e);
   if (fingers.size === 2) { // สองนิ้ว = ซูมหรือเลื่อน
-    line = null; if (grab?.moved) D.shapes = JSON.parse(steps.pop()); grab = null;
+    line = null; if (grab?.moved) Object.assign(D, JSON.parse(steps.pop())); grab = null;
     const m = two(); pinch = { d: m.d, z: cam.z, p: at2(m) }; return paintD();
   }
   if (fingers.size > 2 || pinch) return;
-  const p = at2(e);
-  if (tool === 'draw') { line = [p]; return; }
-  const s = find(p);
-  if (tool === 'del') { if (s) remove(s.id); return; }
-  pick(s ? s.id : null); grab = s ? { s, p, dx: 0, dy: 0 } : { pan: [e.clientX, e.clientY], x: cam.x, y: cam.y };
+  const p = at2(e), s = sel(), at = [e.clientX, e.clientY], h = s && handles(s).map(h => ({ ...h, d: dist(h.p, p) })).sort((a, b) => a.d - b.d)[0];
+  if (tags.some(t => inTag(t, p))) grab = { at };
+  else if (h && h.d < 20 / cam.z) grab = { at, s, h: h.i, was: JSON.parse(JSON.stringify(s)) };
+  else if (s && edge(s, p)) grab = { at, s, p, was: JSON.parse(JSON.stringify(s)) };
+  else if (tool === 'draw') { line = [p]; grab = null; }
+  else { const q = find(p); grab = q ? { at, s: q, p, was: JSON.parse(JSON.stringify(q)) } : { at, pan: true, x: cam.x, y: cam.y }; }
 };
+const inTag = (t, p) => { const m = 8 / cam.z; return p[0] > t.x - m && p[0] < t.x + t.w + m && p[1] > t.y - m && p[1] < t.y + t.h + m; };
 bd.onpointermove = e => {
   if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, e);
-  if (pinch) { if (fingers.size < 2) return; const m = two(), r = bd.getBoundingClientRect(); cam.z = Math.min(4, Math.max(0.25, pinch.z * m.d / pinch.d)); cam.x = pinch.p[0] - (m.clientX - r.left) / cam.z; cam.y = pinch.p[1] - (m.clientY - r.top) / cam.z; return paintD(); }
+  if (pinch) { if (fingers.size < 2) return; const m = two(), r = bd.getBoundingClientRect(); cam.z = Math.min(12, Math.max(0.02, pinch.z * m.d / pinch.d)); cam.x = pinch.p[0] - (m.clientX - r.left) / cam.z; cam.y = pinch.p[1] - (m.clientY - r.top) / cam.z; return paintD(); }
   if (line) { const p = at2(e); if (dist(p, line[line.length - 1]) > 1.5 / cam.z) line.push(p); return paintD(); }
-  if (grab?.pan) { cam.x = grab.x - (e.clientX - grab.pan[0]) / cam.z; cam.y = grab.y - (e.clientY - grab.pan[1]) / cam.z; return paintD(); }
-  if (grab) { const p = at2(e), dx = snap(p[0] - grab.p[0]), dy = snap(p[1] - grab.p[1]); if (dx === grab.dx && dy === grab.dy) return; if (!grab.moved) { mark(); grab.moved = true; } moveBy(grab.s, dx - grab.dx, dy - grab.dy); grab.dx = dx; grab.dy = dy; paintD(); }
+  if (!grab || (!grab.moved && Math.hypot(e.clientX - grab.at[0], e.clientY - grab.at[1]) < 7)) return;
+  if (grab.pan) { grab.moved = false; cam.x = grab.x - (e.clientX - grab.at[0]) / cam.z; cam.y = grab.y - (e.clientY - grab.at[1]) / cam.z; return paintD(); }
+  if (!grab.s) return;
+  if (!grab.moved) { mark(); grab.moved = true; picked = grab.s.id; $('sel').hidden = false; }
+  const p = at2(e), s = D.shapes.find(q => q.id === grab.s.id), w = grab.was; if (!s) return;
+  if (grab.h === undefined) {
+    let dx = p[0] - grab.p[0], dy = p[1] - grab.p[1]; const b = bounds(w), near = (a, i) => { let m = 8 / cam.z, r = 0; for (const c of corners(s)) for (const x of a) { const d = c[i] - x; if (Math.abs(d) < m) { m = Math.abs(d); r = d; } } return r; };
+    dx += near([b.x + dx, b.x + b.w + dx], 0); dy += near([b.y + dy, b.y + b.h + dy], 1); Object.assign(s, JSON.parse(JSON.stringify(w))); moveBy(s, dx, dy);
+  } else if (s.v) {
+    const n = s.v.length, i = grab.h, q = magnet(p, s) || p.slice(), m = 8 / cam.z; for (const o of [w.v[(i + n - 1) % n], w.v[(i + 1) % n]]) { if (Math.abs(o[0] - q[0]) < m) q[0] = o[0]; if (Math.abs(o[1] - q[1]) < m) q[1] = o[1]; }
+    s.v = w.v.map((a, j) => j === i ? q : a); s.fix = { ...w.fix }; delete s.fix[i]; delete s.fix[(i + n - 1) % n];
+  } else {
+    const c = magnet(p, s) || p, o = [w.x + ([1, 2].includes(grab.h) ? 0 : w.w), w.y + (grab.h > 1 ? 0 : w.h)], min = 8 / cam.z; let a = Math.max(min, Math.abs(c[0] - o[0])), b = Math.max(min, Math.abs(c[1] - o[1])); if (w.k === 'oval' && w.w === w.h) a = b = Math.max(a, b);
+    Object.assign(s, { w: a, h: b, x: [1, 2].includes(grab.h) ? o[0] : o[0] - a, y: grab.h > 1 ? o[1] : o[1] - b }); s.fix = {};
+  }
+  paintD();
 };
 bd.onpointerup = bd.onpointercancel = e => {
-  if (!fingers.delete(e.pointerId)) return;
-  if (pinch) { if (!fingers.size) pinch = null; return; }
+  if (!fingers.delete(e.pointerId)) return; if (pinch) { if (!fingers.size) pinch = null; return; }
+  const p = at2(e), off = e.type === 'pointercancel';
   if (line) {
-    const p = line, b = box(p); line = null;
-    if (Math.hypot(b.w, b.h) < 10 / cam.z) return pick(find(p[0])?.id ?? null);
-    if (e.type === 'pointercancel') return paintD();
-    mark(); const s = { ...recognise(p), id: Date.now(), name: '', raw: p.map(a => a.map(n => Math.round(n))) };
-    D.shapes.push(s); touch(); pick(s.id); hintD('ใส่ขนาดจริงได้ด้านล่าง ถ้าทรงไม่ใช่ กดเปลี่ยนทรง');
+    const l = line, b = box(l); line = null; if (off) return paintD();
+    if (Math.hypot(b.w, b.h) < 10 / cam.z) return tap(p);
+    mark(); const s = { ...inView(l, recognise), id: Date.now(), name: '', fix: {}, raw: l };
+    if (s.k === 'poly' && !s.closed) for (const i of [0, s.v.length - 1]) { const m = magnet(s.v[i]); if (m) { const o = s.v[i ? i - 1 : 1], flat = Math.abs(o[1] - s.v[i][1]) < 1e-6, up = Math.abs(o[0] - s.v[i][0]) < 1e-6; s.v[i] = m; if (s.v.length === 2 && !magnet(o)) { if (flat) o[1] = m[1]; if (up) o[0] = m[0]; } } }
+    D.shapes.push(s); touch(); pick(s.id); return hintD(s.k === 'free' ? 'ได้เส้นอิสระ ถ้าไม่ใช่ กดเปลี่ยนทรง' : fixed(D) ? 'แตะตัวเลขเพื่อใส่ขนาดจริง หรือวาดต่อได้เลย' : 'แตะคำว่า ใส่ขนาด หรือวาดต่อได้เลย');
   }
-  if (grab?.moved) touch(); grab = null;
+  const g = grab; grab = null; if (g?.moved) { touch(); return pick(picked); } if (g && !off && Math.hypot(e.clientX - g.at[0], e.clientY - g.at[1]) < 7) tap(p);
 };
-bd.onwheel = e => { e.preventDefault(); const p = at2(e); cam.z = Math.min(4, Math.max(0.25, cam.z * Math.exp(-e.deltaY / 400))); const q = at2(e); cam.x += p[0] - q[0]; cam.y += p[1] - q[1]; paintD(); };
-$('w').onchange = $('h').onchange = () => {
-  const s = sel(); if (!s) return; const w = +$('w').value / per(), h = isLine(s) ? 1 : +$('h').value / per();
-  if (!(w > 0 && h > 0)) { pick(s.id); return hintD('ขนาดต้องมากกว่า 0'); }
-  mark(); resize(s, w, h); touch(); pick(s.id);
-};
-$('name').oninput = () => { const s = sel(); if (s) { s.name = $('name').value; touch(); paintD(); } };
-$('undo').onclick = () => { if (!steps.length) return hintD('ไม่มีอะไรให้ย้อนแล้ว'); D.shapes = JSON.parse(steps.pop()); touch(); pick(null); };
-$('cell').onchange = () => { D.cell = +$('cell').value; touch(); pick(picked); };
+function tap(p) { const t = tags.filter(t => inTag(t, p)).sort((a, b) => (b.s.id === picked) - (a.s.id === picked))[0]; if (t) return askSide(t.s, t.k); pick(find(p)?.id ?? null); if (sel()) hintD('แตะตัวเลขเพื่อใส่ขนาด ลากจุดกลมเพื่อปรับ ลากเส้นเพื่อย้าย'); }
+bd.onwheel = e => { e.preventDefault(); const p = at2(e); cam.z = Math.min(12, Math.max(0.02, cam.z * Math.exp(-e.deltaY / 400))); const q = at2(e); cam.x += p[0] - q[0]; cam.y += p[1] - q[1]; paintD(); };
+$('undo').onclick = () => { if (!steps.length) return hintD('ไม่มีอะไรให้ย้อนแล้ว'); redo.push(pack()); unpack(steps.pop()); };
+$('redo').onclick = () => { if (!redo.length) return hintD('ไม่มีอะไรให้ทำคืนแล้ว'); steps.push(pack()); unpack(redo.pop()); };
+$('cunit').onchange = () => { D.unit = $('cunit').value; touch(); paintD(); };
 function fit() {
   if (!D) return;
   if (!D.shapes.length) cam = { x: 0, y: 0, z: 1 };
-  else { const b = frame(D), z = Math.min(1.6, bd.clientWidth / b.w, bd.clientHeight / b.h); cam = { z, x: b.x - (bd.clientWidth / z - b.w) / 2, y: b.y - (bd.clientHeight / z - b.h) / 2 }; }
+  else { const b = frame(D, 0, 0), W = bd.clientWidth, H = bd.clientHeight, z = Math.min(12, 2.2 * G / Math.max(1, Math.min(b.w || 1e9, b.h || 1e9)) + 1.2, (W - 170) / Math.max(b.w, 1), (H - 90) / Math.max(b.h, 1)); cam = { z, x: b.x - (W / z - b.w) / 2, y: b.y - (H / z - b.h) / 2 }; }
   paintD();
 }
 $('fit').onclick = fit;
-const TOOLS = { draw: 'วาดด้วยนิ้ว แตะรูปเพื่อใส่ขนาด', move: 'ลากรูปเพื่อย้าย ลากพื้นว่างเพื่อเลื่อน', del: 'แตะรูปที่จะลบ' };
+const TOOLS = { draw: 'วาดด้วยนิ้ว ใช้สองนิ้วเพื่อซูมหรือเลื่อน', move: 'ลากรูปเพื่อย้าย ลากพื้นว่างเพื่อเลื่อนกระดาน' };
 function setTool(t) { tool = t; document.querySelectorAll('[data-tool]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tool === t)); hintD(TOOLS[t]); }
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
-document.querySelectorAll('[data-as]').forEach(b => b.onclick = () => { const s = sel(); if (!s) return; mark(); D.shapes[D.shapes.indexOf(s)] = { ...convert(s.raw, b.dataset.as), id: s.id, name: s.name, raw: s.raw }; touch(); pick(s.id); });
+$('s-dim').onclick = () => { const s = sel(), l = s && sides(s, 1); if (l?.length) askSide(s, (l.find(x => !s.fix?.[x.k]) || l[0]).k); };
+$('s-name').onclick = () => { const s = sel(); if (!s) return; $('nv').value = s.name || ''; $('d-name').showModal(); $('nf').onsubmit = e => { e.preventDefault(); mark(); s.name = $('nv').value.trim().slice(0, 60); touch(); $('d-name').close(); paintD(); }; };
+$('s-copy').onclick = () => { const s = sel(); if (!s) return; mark(); const c = { ...JSON.parse(JSON.stringify(s)), id: Date.now() }; moveBy(c, 24 / cam.z, 24 / cam.z); D.shapes.push(c); touch(); pick(c.id); hintD('ทำซ้ำแล้ว ลากเส้นเพื่อย้าย'); };
+$('s-turn').onclick = () => {
+  const s = sel(); if (!s) return; mark(); const b = bounds(s), cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = a => [cx - (a[1] - cy), cy + (a[0] - cx), ...a.slice(2)];
+  s.raw = s.raw.map(r); if (s.v) s.v = s.v.map(r); else { Object.assign(s, { x: cx - s.h / 2, y: cy - s.w / 2, w: s.h, h: s.w }); s.fix = { ...(s.fix?.h ? { w: 1 } : {}), ...(s.fix?.w ? { h: 1 } : {}) }; if (s.k === 'oval' && s.w === s.h && s.fix.h) s.fix = { w: 1 }; } touch(); pick(s.id);
+};
+$('s-kind').onclick = () => $('d-kind').showModal();
+document.querySelectorAll('[data-as]').forEach(b => b.onclick = () => {
+  $('d-kind').close(); const s = sel(); if (!s) return; mark(); const a = box(s.raw), c = bounds(s), raw = isLine(s) ? s.raw : s.raw.map(p => [c.x + (p[0] - a.x) * (a.w ? c.w / a.w : 1), c.y + (p[1] - a.y) * (a.h ? c.h / a.h : 1)]);
+  D.shapes[D.shapes.indexOf(s)] = { ...inView(raw, p => convert(p, b.dataset.as)), id: s.id, name: s.name, raw: s.raw, fix: {} }; touch(); pick(s.id);
+});
+$('s-del').onclick = () => { if (!sel()) return; mark(); D.shapes = D.shapes.filter(s => s.id !== picked); touch(); pick(null); hintD('ลบแล้ว กด ย้อน เพื่อเอากลับ'); };
 new ResizeObserver(paintD).observe(bd);

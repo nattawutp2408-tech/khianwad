@@ -4,13 +4,12 @@ let vmode = 'text', ear = null, rec = null, wake = null;
 const vsay = t => { $('vmsg').textContent = t; };
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function vui() {
-  const on = !!(ear || rec); $('mic').classList.toggle('live', on); $('mic').innerHTML = icon(on ? 'stop' : 'mic'); $('mic').setAttribute('aria-label', on ? 'หยุด' : 'เริ่ม');
-  document.querySelectorAll('[data-vm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.vm === vmode));
-  if (!on) vsay(vmode === 'text' ? 'แตะไมค์แล้วพูด ข้อความจะขึ้นในบันทึก' : 'แตะไมค์เพื่ออัดเสียงเก็บไว้ฟัง');
+  const on = !!(ear || rec); $('mic').hidden = !on; $('vgo').hidden = on;
+  if (!on) vsay('พูดเป็นข้อความ ได้ตัวหนังสือ / อัดเสียง ได้ไฟล์ไว้กดฟัง');
 }
 function listen() {
-  if (!SR) return vsay('เบราว์เซอร์นี้แปลงเสียงเป็นข้อความไม่ได้ ใช้ อัดเสียงเก็บ แทนได้');
-  if (!navigator.onLine) return vsay('พูดเป็นข้อความต้องใช้เน็ต ตอนนี้ใช้ อัดเสียงเก็บ ได้');
+  if (!SR) return vsay('เบราว์เซอร์นี้แปลงเสียงเป็นข้อความไม่ได้ ใช้ อัดเสียง แทนได้');
+  if (!navigator.onLine) return vsay('พูดเป็นข้อความต้องใช้เน็ต ตอนนี้ใช้ อัดเสียง ได้');
   const me = ear = { heard: Date.now(), quick: 0 }; commit();
   const go = () => { // Chrome หยุดฟังเองเป็นพัก ๆ จึงเริ่มใหม่จนกว่าจะกดหยุด
     const r = me.r = new SR(), t0 = Date.now(); let got = false, bad = '';
@@ -21,9 +20,9 @@ function listen() {
       if (draft) commit();
       if (me.ending) { if (!ear) vui(); return; }
       if (ear !== me) return;
-      const stop = { 'not-allowed': 'ยังไม่ได้อนุญาตไมค์ เปิดสิทธิ์ไมโครโฟนให้แอปก่อน', 'service-not-allowed': 'เครื่องนี้ไม่ให้ใช้ตัวแปลงเสียง ใช้ อัดเสียงเก็บ แทนได้', network: 'ต่อกับตัวแปลงเสียงไม่ได้ ลองใหม่อีกครั้ง', 'audio-capture': 'ไม่พบไมโครโฟน', 'language-not-supported': 'ตัวแปลงเสียงไม่รองรับภาษานี้' }[bad];
+      const stop = { 'not-allowed': 'ยังไม่ได้อนุญาตไมค์ เปิดสิทธิ์ไมโครโฟนให้แอปก่อน', 'service-not-allowed': 'เครื่องนี้ไม่ให้ใช้ตัวแปลงเสียง ใช้ อัดเสียง แทนได้', network: 'ต่อกับตัวแปลงเสียงไม่ได้ ลองใหม่อีกครั้ง', 'audio-capture': 'ไม่พบไมโครโฟน', 'language-not-supported': 'ตัวแปลงเสียงไม่รองรับภาษานี้' }[bad];
       me.quick = !got && Date.now() - t0 < 600 ? me.quick + 1 : 0;
-      if (stop || me.quick > 3 || Date.now() - me.heard > 45000) { ear = null; vui(); vsay(stop || (me.quick > 3 ? 'ตัวแปลงเสียงไม่ตอบ ลองใหม่อีกครั้ง' : 'ไม่ได้ยินเสียงสักพัก จึงหยุดฟังให้ แตะไมค์เพื่อพูดต่อ')); return; }
+      if (stop || me.quick > 3 || Date.now() - me.heard > 45000) { ear = null; vui(); vsay(stop || (me.quick > 3 ? 'ตัวแปลงเสียงไม่ตอบ ลองใหม่อีกครั้ง' : 'ไม่ได้ยินเสียงสักพัก จึงหยุดฟังให้ กด พูดเป็นข้อความ เพื่อพูดต่อ')); return; }
       setTimeout(() => { if (ear === me) go(); }, 150);
     };
     try { r.start(); } catch { ear = null; vui(); vsay('เปิดไมค์ไม่ได้ ลองใหม่อีกครั้ง'); }
@@ -48,8 +47,9 @@ async function record() {
   addBlock(b); m.start(1000); vui(); navigator.wakeLock?.request('screen').then(w => { if (rec === me) wake = w; else w.release(); }, () => {});
 }
 function hush() { if (ear) { const e = ear; ear = null; e.ending = true; try { e.r.stop(); } catch {} } rec?.stop(); }
-$('mic').onclick = () => { if (ear || rec) { const t = !!ear; hush(); if (t) vui(); } else vmode === 'text' ? listen() : record(); };
-document.querySelectorAll('[data-vm]').forEach(b => b.onclick = () => { hush(); vmode = b.dataset.vm; vui(); });
+$('mic').onclick = () => { const t = !!ear; hush(); if (t) vui(); };
+const startVoice = m => { vmode = m; m === 'text' ? listen() : record(); };
+document.querySelectorAll('[data-vm]').forEach(b => b.onclick = () => startVoice(b.dataset.vm));
 
 const player = new Audio(); let playing = null;
 player.onended = player.onpause = player.onplay = player.ontimeupdate = () => drawPlayer();
