@@ -23,7 +23,7 @@ async function urlOf(id) {
 }
 const forgetUrl = id => { if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); } };
 
-const DB = { notes: [], words: ['เตรียม', 'ผล', 'Lab', 'cut', 'bale'], lang: 'th', since: 0, backed: 0, snooze: 0 };
+const DB = { notes: [], words: ['เตรียม', 'ผล', 'Lab', 'cut', 'bale'], lang: 'th', speed: 'fast', since: 0, backed: 0, snooze: 0 };
 let saveT = 0, broken = false;
 function flush() {
   clearTimeout(saveT); saveT = 0;
@@ -46,7 +46,7 @@ const newDraw = () => ({ id: uid(), k: 'draw', shapes: [], cell: 0.5, unit: 'ซ
 // old = รูปจากรุ่นก่อนที่ยังไม่ได้แยกว่าด้านไหนใส่ขนาดเอง
 const drawOf = b => { const c = cellOf(b.cell); return { shapes: cleanShapes(b.shapes), cell: c, unit: ['มม.', 'ซม.', 'ม.'].includes(b.unit) ? b.unit : c < 0.5 ? 'ซม.' : 'ม.', old: b.unit ? !!b.old : true }; };
 const cleanShapes = v => A(v).map((s, i) => {
-  const o = { id: N(s?.id, i + 1), k: s?.k, name: T(s?.name), raw: pts(s?.raw), fix: {} };
+  const o = { id: N(s?.id, i + 1), k: s?.k, name: T(s?.name), raw: pts(s?.raw), fix: {}, sk: !!s?.sk };
   for (const k of Object.keys(s?.fix || {})) if (/^(w|h|\d{1,3})$/.test(k)) o.fix[k] = 1;
   if (o.k === 'rect' || o.k === 'oval') Object.assign(o, { x: N(s.x), y: N(s.y), w: Math.max(1e-3, N(s.w, 24)), h: Math.max(1e-3, N(s.h, 24)) });
   else if (o.k === 'poly' || o.k === 'free') { o.v = pts(s.v).map(a => a.slice(0, 2)); o.closed = !!s.closed; if (o.v.length < 2) return null; } else return null;
@@ -77,7 +77,7 @@ function cleanNote(n) {
 const setWords = a => { DB.words = [...new Set(a.map(w => w.trim()).filter(Boolean))].slice(0, 500); };
 async function loadAll() {
   const d = await tx('kv', 'readonly', o => o.get('v3'));
-  if (d) { DB.notes = A(d.notes).map(cleanNote); setWords(A(d.words).map(T)); DB.lang = d.lang === 'en' ? 'en' : 'th'; for (const k of ['since', 'backed', 'snooze']) DB[k] = N(d[k]); if (!DB.since) { DB.since = Date.now(); save(); } return; }
+  if (d) { DB.notes = A(d.notes).map(cleanNote); setWords(A(d.words).map(T)); DB.lang = d.lang === 'en' ? 'en' : 'th'; DB.speed = ['fast', 'mid', 'slow'].includes(d.speed) ? d.speed : 'fast'; for (const k of ['since', 'backed', 'snooze']) DB[k] = N(d[k]); if (!DB.since) { DB.since = Date.now(); save(); } return; }
   DB.since = Date.now();
   const old = await tx('kv', 'readonly', o => o.get('all')); // ของเดิมเก็บไว้ที่เดิม ไม่ลบ
   if (old) { DB.notes = A(old.notes).map(cleanNote).filter(n => n.title || n.blocks.length); if (old.words) setWords(DB.words.concat(A(old.words).map(T))); }

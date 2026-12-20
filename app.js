@@ -146,31 +146,53 @@ const snapshot = () => { const n = cur, s = JSON.stringify([n.blocks, n.wait]); 
 
 /* ---------- ช่องเขียนมือ ---------- */
 let strokes = [], timer = 0, seq = 0, pen = null, t0 = 0;
-const READ_MS = 450, DONE_MS = 1800, cv = $('ink'), cx = cv.getContext('2d');
+const READ_MS = 300, SPEED = { fast: 450, mid: 1000, slow: 2000 }, cv = $('ink'), cx = cv.getContext('2d');
+const doneMs = () => SPEED[DB.speed] || SPEED.fast;
+/* ล้างช่องทันทีที่อ่านเสร็จ แต่จำลายมือไว้ครู่หนึ่ง (ghost)
+   เขียนต่อทางขวาหรือเติมวรรณยุกต์ = คำเดิม  เริ่มใหม่ทับที่เดิม = คำใหม่ */
+let ghost = null, ghostT = 0;
+const noGhost = () => { clearTimeout(ghostT); if (ghost) { ghost = null; paint(); } };
+function autoCommit() {
+  if (!draft) return; const d = { ...draft }, st = strokes; commit();
+  ghost = { d, st, note: cur, t: blk(d.bid)?.text }; paint(); clearTimeout(ghostT); ghostT = setTimeout(noGhost, 1600);
+}
+function restart(old, s) { // เส้นใหม่ตัวเต็มที่เขียนทับต้นบรรทัดเดิม = เริ่มคำใหม่  ส่วนสระ วรรณยุกต์ และบรรทัดถัดไปไม่นับ
+  const all = old.map(x => box(x)), top = Math.max(...all.map(x => x.h)), core = all.filter(x => x.h > top * 0.4), md = f => mid(core.map(f)), b = box(old.flat()), n = box(s);
+  const t = md(x => x.y), d = md(x => x.y + x.h), over = Math.min(d, n.y + n.h) - Math.max(t, n.y);
+  return b.w > cv.clientWidth * 0.15 && n.x + n.w / 2 < b.x + b.w * 0.3 && n.h > (d - t) * 0.45 && over > n.h * 0.5;
+}
 function paint() {
   const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; $('hint').hidden = strokes.length > 0; if (!r.width) return;
   cv.width = r.width * d; cv.height = r.height * d; cx.scale(d, d); cx.strokeStyle = getComputedStyle(cv).color; cx.lineWidth = 3.5; cx.lineCap = cx.lineJoin = 'round';
+  if (ghost) { cx.globalAlpha = 0.13; ghost.st.forEach(s => cx.stroke(new Path2D(path(s)))); cx.globalAlpha = 1; }
   strokes.forEach(s => cx.stroke(new Path2D(path(s))));
 }
 const say = t => { $('msg').textContent = t; };
 const at = e => { const r = cv.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top), Math.max(0, Math.round(e.timeStamp - t0))]; };
 $('pad').onpointerdown = e => {
   if (pen !== null) return; e.preventDefault(); clearTimeout(timer);
-  pen = e.pointerId; $('pad').setPointerCapture(pen); if (!strokes.length) t0 = e.timeStamp; strokes.push([at(e)]); paint();
+  clearTimeout(ghostT); const p = at(e);
+  pen = e.pointerId; $('pad').setPointerCapture(pen); if (!strokes.length) t0 = e.timeStamp; p[2] = Math.max(0, Math.round(e.timeStamp - t0)); strokes.push([p]); paint();
 };
 $('pad').onpointermove = e => {
   if (e.pointerId !== pen) return; const s = strokes[strokes.length - 1], c = e.getCoalescedEvents?.() || [];
   for (const x of c.length ? c : [e]) { const p = at(x); if (dist(p, s[s.length - 1]) > 1) s.push(p); } paint();
 };
-$('pad').onpointerup = $('pad').onpointercancel = e => { if (e.pointerId !== pen) return; pen = null; clearTimeout(timer); timer = setTimeout(read, READ_MS); };
+$('pad').onpointerup = $('pad').onpointercancel = e => {
+  if (e.pointerId !== pen) return; pen = null; clearTimeout(timer); const s = strokes[strokes.length - 1];
+  if (ghost) { // ช่องเพิ่งล้างไป: เส้นนี้ต่อคำเดิมหรือขึ้นคำใหม่
+    const g = ghost, b = blk(g.d.bid); ghost = null;
+    if (g.note === cur && b?.text === g.t && act === b.id && !restart(g.st, s)) { const dt = (g.st.flat().pop()[2] || 0) + 300; strokes = g.st.concat(strokes.map(x => x.map(q => [q[0], q[1], q[2] + dt]))); draft = g.d; seq++; }
+  } else if (draft && draft.n === strokes.length - 1 && restart(strokes.slice(0, -1), s)) { strokes.pop(); commit(); strokes = [s]; }
+  paint(); timer = setTimeout(read, READ_MS); };
 async function read() {
   if (pen !== null || !strokes.length || !cur) return;
-  if (!navigator.onLine) { timer = setTimeout(later, DONE_MS); return; }
+  if (!navigator.onLine) { timer = setTimeout(later, doneMs()); return; }
   const my = ++seq, st = strokes.slice();
   try {
     const segs = await readWords(st, DB.lang, DB.words); if (my !== seq) return;
     if (!segs.length) return say('อ่านไม่ออก ลองเขียนตัวใหญ่ขึ้น');
-    setDraft(joinWords(segs), segs); say(''); if (pen === null) timer = setTimeout(commit, DONE_MS);
+    setDraft(joinWords(segs), segs); draft.n = st.length; say(''); if (pen === null) timer = setTimeout(autoCommit, doneMs());
   } catch { if (my !== seq) return; say('ต่อกับตัวอ่านไม่ได้ ลายมือยังอยู่ '); const b = document.createElement('button'); b.textContent = 'แปลงทีหลัง'; b.onclick = later; $('msg').append(b); }
 }
 function later() { // ไม่มีเน็ต: ใส่ที่ว่างไว้ แล้วแปลงแทนที่เมื่อมีเน็ต
@@ -195,8 +217,8 @@ async function catchUp() {
 addEventListener('online', catchUp);
 
 /* ปุ่มใต้ช่องเขียน */
-$('sp').onclick = () => { commit(); const b = writable(), p = pos ?? b.text.length; b.text = b.text.slice(0, p) + ' ' + b.text.slice(p); if (pos !== null) pos++; touch(); renderBlock(b.id); };
-$('nl').onclick = () => { commit(); newline(); };
+$('sp').onclick = () => { noGhost(); commit(); const b = writable(), p = pos ?? b.text.length; b.text = b.text.slice(0, p) + ' ' + b.text.slice(p); if (pos !== null) pos++; touch(); renderBlock(b.id); };
+$('nl').onclick = () => { noGhost(); commit(); newline(); };
 function newline() {
   const b = writable(), p = pos ?? b.text.length;
   if (b.k === 'text') { b.text = b.text.slice(0, p) + '\n' + b.text.slice(p); if (pos !== null) pos++; }
@@ -205,6 +227,7 @@ function newline() {
   touch(); renderNote(); return act;
 }
 $('bs').onclick = () => {
+  noGhost();
   if (strokes.length) { strokes = []; dropDraft(); tgt = null; paint(); say(''); renderNote(); return; }
   const b = writable(), p = pos ?? b.text.length, undo = snapshot();
   if (!p) { const i = cur.blocks.indexOf(b); if (!b.text && i > 0) { cur.blocks.splice(i, 1); act = cur.blocks[i - 1].id; pos = null; touch(); renderNote(); } return; }
@@ -214,7 +237,7 @@ $('bs').onclick = () => {
 
 /* ---------- แถบเครื่องมือ ---------- */
 function setPanel(p) {
-  if (panel === 'voice' && p !== 'voice') hush(); if (panel === 'write' && p !== 'write') commit();
+  noGhost(); if (panel === 'voice' && p !== 'voice') hush(); if (panel === 'write' && p !== 'write') commit();
   panel = p; $('p-write').hidden = p !== 'write'; $('p-voice').hidden = p !== 'voice';
   document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p)); say(''); if (p === 'voice') vui(); if (p === 'write') paint();
 }
@@ -258,6 +281,7 @@ $('blocks').onclick = e => {
 };
 $('blocks').oninput = e => { const el = e.target.closest('.au'); if (!el) return; const b = blk(el.dataset.b); if (playing?.id === b.id) player.currentTime = +e.target.value; else play(b).then(() => { player.currentTime = +e.target.value; }); };
 function wordMenu(b, f) {
+  noGhost();
   const k = tokens(b.text).find(t => t.f === f) || tokens(b.text).find(t => f >= t.f && f < t.f + t.s.length); if (!k) return;
   tgt = { bid: b.id, from: k.f, len: k.s.length }; renderNote();
   const alt = k.tag ? [] : (cur.alts[k.s] || []).filter(o => o !== k.s);
@@ -318,7 +342,8 @@ item('m-pdf', async () => {
 item('m-del', () => { const n = cur; leaveNote(); DB.notes = DB.notes.filter(x => x !== n); save(); window.history.back(); toast('ลบบันทึกแล้ว', () => { DB.notes.push(n); save(); if (view === 'list') drawList(); }); });
 
 /* ---------- ตั้งค่า ---------- */
-async function openSettings() { $('words').value = DB.words.join('\n'); $('smsg').textContent = ''; lastBak(); try { const e = await navigator.storage.estimate(); $('used').textContent = `ใช้ที่เก็บไป ${(e.usage / 1048576).toFixed(1)} MB`; } catch { $('used').textContent = ''; } }
+async function openSettings() { $('words').value = DB.words.join('\n'); $('smsg').textContent = ''; lastBak(); $('speed').value = DB.speed; try { const e = await navigator.storage.estimate(); $('used').textContent = `ใช้ที่เก็บไป ${(e.usage / 1048576).toFixed(1)} MB`; } catch { $('used').textContent = ''; } }
+$('speed').onchange = () => { DB.speed = $('speed').value; save(); };
 $('words').oninput = () => { setWords($('words').value.split('\n')); save(); };
 $('bak').onclick = async () => { $('smsg').textContent = 'กำลังเตรียมไฟล์…'; $('smsg').textContent = await backup() ? `สำรอง ${DB.notes.length} บันทึกแล้ว เก็บไฟล์ไว้นอกเครื่องนี้ด้วย เช่น ใน Google Drive` : 'ยังไม่ได้สำรอง ลองอีกครั้ง'; lastBak(); };
 const lastBak = () => { $('when').textContent = DB.backed ? `สำรองล่าสุด ${new Date(DB.backed).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'ยังไม่เคยสำรอง'; };

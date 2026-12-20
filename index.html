@@ -60,6 +60,7 @@ svg text{font-family:inherit;paint-order:stroke;stroke:var(--bg);stroke-linejoin
 #mic{display:block;margin:14px auto 8px;width:84px;height:84px;border-radius:50%;background:var(--blue);color:#fff;padding:0}#mic .ic{width:36px;height:36px}#mic.live{background:var(--red);color:var(--bg)}#vmsg{min-height:1.6em;font-size:15px}
 #board{flex:1;min-height:0;width:100%;touch-action:none;display:block}#dmsg{padding:4px 16px;font-size:14px;color:var(--dim)}
 #bw{flex:1;min-height:0;position:relative;display:flex}#dempty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--dim);pointer-events:none;padding:20px}
+#tidy{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);min-height:54px;border-radius:27px;padding:0 28px;background:var(--blue);color:#fff;font-weight:500;font-size:18px;box-shadow:0 3px 12px #0005;white-space:nowrap}
 #sel{display:flex;gap:8px;overflow-x:auto;padding:6px 12px 8px;scrollbar-width:none;font-size:15px;flex:none}#sel button{flex:none;background:var(--soft)}#sel .go{background:var(--blue)}
 .frm{display:flex;gap:8px;padding:0 8px}.frm input,.frm select{min-height:52px;border:1px solid var(--dim);border-radius:12px;background:none;padding:0 12px;font-size:20px}.frm input{flex:1}.frm select option{background:var(--bg)}#de{padding:8px 12px 0;min-height:2em}
 #vgo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}#vgo button{min-height:104px;border-radius:18px;background:var(--bg);font-weight:500;border:2px solid var(--blue);color:var(--bt)}#vgo .ic{display:block;width:36px;height:36px;margin:0 auto 4px}
@@ -91,7 +92,7 @@ dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink
 </main>
 <main id="v-draw" hidden>
 <header><button id="dcancel">ยกเลิก</button><h1></h1><label>หน่วย <select id="cunit"><option>มม.</option><option>ซม.</option><option>ม.</option></select></label><button data-back style="font-weight:700">เสร็จ</button></header>
-<div id="bw"><svg id="board" role="img" aria-label="กระดานวาด"></svg><div id="dempty">วาดด้วยนิ้วตรงนี้<br>เส้นเบี้ยวจะกลายเป็นเส้นตรง สี่เหลี่ยม หรือวงกลม</div></div><div id="dmsg" aria-live="polite"></div>
+<div id="bw"><svg id="board" role="img" aria-label="กระดานวาด"></svg><div id="dempty">วาดด้วยนิ้วตรงนี้<br>ร่างให้ครบก่อน แล้วค่อยกด ปรับให้ตรง</div><button id="tidy" hidden></button></div><div id="dmsg" aria-live="polite"></div>
 <div id="sel" hidden><button id="s-dim" class="go">ใส่ขนาด</button><button id="s-name">ชื่อ</button><button id="s-copy">ทำซ้ำ</button><button id="s-turn">หมุน</button><button id="s-kind">เปลี่ยนทรง</button><button id="s-del" class="bad">ลบ</button></div>
 <div class="bar"><button data-tool="draw">วาด</button><button data-tool="move">เลือก ย้าย</button><button id="undo">ย้อน</button><button id="redo">ทำคืน</button><button id="fit">พอดีจอ</button></div>
 </main>
@@ -105,8 +106,9 @@ dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink
 <header><button data-back data-ic="back" aria-label="กลับ"></button><h1>ตั้งค่า</h1></header>
 <div class="in"><button id="inst" class="go" hidden style="width:100%;margin-bottom:16px">ติดตั้งแอปลงเครื่อง</button>
 <h2>สำรองข้อมูล</h2><p class="dimt">บันทึก รูป และเสียงอยู่ในเครื่องนี้เท่านั้น ควรสำรองเป็นระยะ แอปจะเตือนเมื่อเกิน 7 วัน<br><span id="when"></span> <span id="used"></span></p><button id="bak" class="so">สำรองข้อมูล</button> <button id="imp" class="so">นำเข้า</button><input id="file" type="file" accept=".json,application/json" hidden><p id="smsg" aria-live="polite" class="dimt"></p>
+<h2><label for="speed">ล้างช่องเขียนหลังหยุดเขียน</label></h2><select id="speed" class="so" style="min-height:48px;border:0;border-radius:12px;padding:0 14px"><option value="fast">เร็ว</option><option value="mid">ปานกลาง</option><option value="slow">ช้า</option></select>
 <h2><label for="words">คำที่ใช้บ่อย</label></h2><p class="dimt">บรรทัดละคำ แอปจะเลือกคำเหล่านี้ก่อนเมื่ออ่านลายมือ</p><textarea id="words" rows="8"></textarea>
-<h2>ความเป็นส่วนตัว</h2><p class="dimt">ลายมือที่เขียนและเสียงแบบพูดเป็นข้อความถูกส่งให้ Google แปลง ส่วนเสียงที่อัดเก็บ รูปถ่าย และรูปวาดไม่ถูกส่งออกจากเครื่อง</p><p class="dimt">รุ่น 5</p></div>
+<h2>ความเป็นส่วนตัว</h2><p class="dimt">ลายมือที่เขียนและเสียงแบบพูดเป็นข้อความถูกส่งให้ Google แปลง ส่วนเสียงที่อัดเก็บ รูปถ่าย และรูปวาดไม่ถูกส่งออกจากเครื่อง</p><p class="dimt">รุ่น 5.1</p></div>
 </main>
 <dialog id="d-word"><h2 id="wh"></h2><div id="wo" class="opts"></div><button class="m" id="wr">เขียนคำนี้ใหม่</button><button class="m" id="wt2">พิมพ์แก้</button><button class="m" id="wa">เขียนต่อหลังคำนี้</button><button class="m bad" id="wd">ลบคำนี้</button></dialog>
 <dialog id="d-add"><button class="m" id="a-rec" data-ic="wave">อัดเสียง</button><button class="m" id="a-check" data-ic="check">เช็กลิสต์</button><button class="m" id="a-cam" data-ic="cam">ถ่ายรูป</button><button class="m" id="a-img" data-ic="img">เลือกรูปในเครื่อง</button><button class="m" id="a-tag" data-ic="tag">ติดป้าย</button></dialog>

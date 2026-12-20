@@ -103,4 +103,19 @@ function hit(s, p, r) {
   if (s.v) return polyDist(p, s.closed ? s.v.concat([s.v[0]]) : s.v) < r;
   return p[0] > b.x - r && p[0] < b.x + b.w + r && p[1] > b.y - r && p[1] < b.y + b.h + r;
 }
-if (typeof module !== 'undefined') module.exports = { recognise, resize, bounds, isLine, dist };
+// ต่อเส้นร่างที่ปลายชนกันให้เป็นเส้นเดียว เช่น สี่เหลี่ยมที่วาดทีละด้าน
+const lenOf = p => p.slice(1).reduce((s, a, i) => s + dist(a, p[i]), 0);
+function joinStrokes(list) {
+  const l = list.map(p => p.slice()), open = p => dist(p[0], p[p.length - 1]) > 0.2 * lenOf(p);
+  for (;;) {
+    let best = null;
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+      const a = l[i], b = l[j]; if (!open(a) || !open(b)) continue;
+      const tol = Math.min(34, Math.max(12, 0.25 * Math.min(lenOf(a), lenOf(b))));
+      for (const ra of [0, 1]) for (const rb of [0, 1]) { const d = dist(ra ? a[0] : a[a.length - 1], rb ? b[b.length - 1] : b[0]); if (d < tol && (!best || d < best.d)) best = { d, i, j, ra, rb }; }
+    }
+    if (!best) return l;
+    const a = best.ra ? l[best.i].reverse() : l[best.i], b = best.rb ? l[best.j].reverse() : l[best.j]; l.splice(best.j, 1); l[best.i] = a.concat(b);
+  }
+}
+if (typeof module !== 'undefined') module.exports = { joinStrokes, recognise, resize, bounds, isLine, dist };

@@ -65,6 +65,7 @@ function paintD() {
   bd.innerHTML = `<defs><pattern id="g" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><path d="M${g} 0H0V${g}" fill="none" stroke="var(--grid)" stroke-width="${u}"/></pattern></defs><rect x="${cam.x}" y="${cam.y}" width="${W}" height="${H}" fill="url(#g)"/>` +
     D.shapes.map(q => shapeSvg(q, D, { on: q === s, z: 15 * u, w: 3 * u, tags })).join('') + (s ? handles(s).map(h => `<circle cx="${h.p[0]}" cy="${h.p[1]}" r="${8 * u}" fill="var(--bg)" stroke="var(--bt)" stroke-width="${3 * u}"/>`).join('') : '') +
     (line ? `<path d="${path(line)}" fill="none" stroke="var(--dim)" stroke-width="${3 * u}" stroke-linecap="round"/>` : '');
+  const sk = s ? s.sk : D.shapes.some(q => q.sk); $('tidy').hidden = !sk || !!line; $('tidy').textContent = s ? 'ปรับรูปนี้ให้ตรง' : 'ปรับให้ตรง';
   $('dempty').hidden = D.shapes.length > 0 || !!line;
 }
 function pick(id) { picked = id; const s = sel(); $('sel').hidden = !s; $('s-dim').hidden = !s || s.k === 'free'; paintD(); }
@@ -78,6 +79,29 @@ function magnet(p, not) { // ปลายเส้นดูดเข้ามุ
 }
 function scaleS(s, k) { const o = { ...s }; if (s.v) o.v = s.v.map(a => [a[0] * k, a[1] * k]); else for (const x of ['x', 'y', 'w', 'h']) o[x] = s[x] * k; return o; }
 const inView = (p, f) => scaleS(f(p.map(a => [a[0] * cam.z, a[1] * cam.z])), 1 / cam.z); // เดาทรงตามขนาดที่เห็นบนจอ
+
+/* แปลงลายมือที่ร่างไว้เป็นเส้นตรงและรูปทรง ทั้งหมดหรือเฉพาะรูปที่เลือก */
+function edgesOf(not) { return D.shapes.filter(s => !not.includes(s) && s.k !== 'free' && !(s.k === 'oval')).flatMap(s => { const v = s.v || handles(s).map(h => h.p), c = s.v && !s.closed ? v : v.concat([v[0]]); return c.slice(1).map((q, i) => [c[i], q]); }); }
+function toEdge(p, list) { let m = 22 / cam.z, r = null; for (const [a, b] of list) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)), q = [a[0] + t * dx, a[1] + t * dy], d = dist(p, q); if (d < m) { m = d; r = q; } } return r; }
+function straighten() {
+  const one = sel(), src = one ? [one] : D.shapes.filter(s => s.sk); if (!src.length) return; mark();
+  const big = src.filter(s => { const b = box(s.raw); return Math.hypot(b.w, b.h) * cam.z > 26; }), small = src.filter(s => !big.includes(s)).map(s => ({ ...s, sk: false })); // รอยเล็ก เช่น ตัวหนังสือ คงเป็นลายมือ
+  const made = joinStrokes(big.map(s => s.raw.map(a => [a[0] * cam.z, a[1] * cam.z]))).map((p, i) => ({ ...scaleS(recognise(p), 1 / cam.z), id: Date.now() + i, name: '', fix: {}, sk: false, raw: p.map(a => [a[0] / cam.z, a[1] / cam.z]) }));
+  if (one && made.length === 1) Object.assign(made[0], { id: one.id, name: one.name });
+  D.shapes = D.shapes.filter(s => !src.includes(s)).concat(small); const near = 12 / cam.z, order = s => s.k === 'rect' ? 0 : s.k === 'poly' && s.closed ? 1 : s.k === 'oval' ? 2 : 3;
+  for (const s of made.sort((a, b) => order(a) - order(b))) {
+    if (s.k === 'rect') { // ขอบที่ห่างกันนิดเดียวให้ชิดกัน
+      const c = corners(s), pull = (v, i) => { let m = near, r = v; for (const q of c) if (Math.abs(q[i] - v) < m) { m = Math.abs(q[i] - v); r = q[i]; } return r; };
+      const x = pull(s.x, 0), y = pull(s.y, 1), x2 = pull(s.x + s.w, 0), y2 = pull(s.y + s.h, 1); if (x2 > x && y2 > y) Object.assign(s, { x, y, w: x2 - x, h: y2 - y });
+    } else if (s.k === 'poly' && !s.closed) {
+      const n = s.v.length, flat = n === 2 && Math.abs(s.v[0][1] - s.v[1][1]) < 1e-6, up = n === 2 && Math.abs(s.v[0][0] - s.v[1][0]) < 1e-6, el = edgesOf([s]);
+      for (const i of [0, n - 1]) { const m = magnet(s.v[i], s) || toEdge(s.v[i], el); if (!m) continue; if (flat) s.v[i] = [m[0], s.v[i][1]]; else if (up) s.v[i] = [s.v[i][0], m[1]]; else s.v[i] = m.slice(); }
+    }
+    D.shapes.push(s);
+  }
+  touch(); pick(one && made.length === 1 ? made[0].id : null); hintD('ปรับแล้ว แตะรูปเพื่อใส่ขนาด ถ้าไม่ถูกใจกด ย้อน');
+}
+$('tidy').onclick = straighten;
 
 /* ใส่ขนาดด้านหนึ่ง คืนข้อความถ้าทำไม่ได้ */
 function setSide(s, k, metres) {
@@ -118,8 +142,7 @@ bd.onpointerdown = e => {
   }
   if (fingers.size > 2 || pinch) return;
   const p = at2(e), s = sel(), at = [e.clientX, e.clientY], h = s && handles(s).map(h => ({ ...h, d: dist(h.p, p) })).sort((a, b) => a.d - b.d)[0];
-  if (tags.some(t => inTag(t, p))) grab = { at };
-  else if (h && h.d < 20 / cam.z) grab = { at, s, h: h.i, was: JSON.parse(JSON.stringify(s)) };
+  if (h && h.d < 20 / cam.z) grab = { at, s, h: h.i, was: JSON.parse(JSON.stringify(s)) };
   else if (s && edge(s, p)) grab = { at, s, p, was: JSON.parse(JSON.stringify(s)) };
   else if (tool === 'draw') { line = [p]; grab = null; }
   else { const q = find(p); grab = q ? { at, s: q, p, was: JSON.parse(JSON.stringify(q)) } : { at, pan: true, x: cam.x, y: cam.y }; }
@@ -152,9 +175,8 @@ bd.onpointerup = bd.onpointercancel = e => {
   if (line) {
     const l = line, b = box(l); line = null; if (off) return paintD();
     if (Math.hypot(b.w, b.h) < 10 / cam.z) return tap(p);
-    mark(); const s = { ...inView(l, recognise), id: Date.now(), name: '', fix: {}, raw: l };
-    if (s.k === 'poly' && !s.closed) for (const i of [0, s.v.length - 1]) { const m = magnet(s.v[i]); if (m) { const o = s.v[i ? i - 1 : 1], flat = Math.abs(o[1] - s.v[i][1]) < 1e-6, up = Math.abs(o[0] - s.v[i][0]) < 1e-6; s.v[i] = m; if (s.v.length === 2 && !magnet(o)) { if (flat) o[1] = m[1]; if (up) o[0] = m[0]; } } }
-    D.shapes.push(s); touch(); pick(s.id); return hintD(s.k === 'free' ? 'ได้เส้นอิสระ ถ้าไม่ใช่ กดเปลี่ยนทรง' : fixed(D) ? 'แตะตัวเลขเพื่อใส่ขนาดจริง หรือวาดต่อได้เลย' : 'แตะคำว่า ใส่ขนาด หรือวาดต่อได้เลย');
+    mark(); D.shapes.push({ ...inView(l, makeFree), id: Date.now() + Math.random(), name: '', fix: {}, raw: l, sk: true }); touch(); pick(null); // เก็บเป็นลายมือก่อน ยังไม่จัดทรง
+    return hintD('วาดต่อได้เลย ครบแล้วค่อยกด ปรับให้ตรง');
   }
   const g = grab; grab = null; if (g?.moved) { touch(); return pick(picked); } if (g && !off && Math.hypot(e.clientX - g.at[0], e.clientY - g.at[1]) < 7) tap(p);
 };
@@ -170,7 +192,7 @@ function fit() {
   paintD();
 }
 $('fit').onclick = fit;
-const TOOLS = { draw: 'วาดด้วยนิ้ว ใช้สองนิ้วเพื่อซูมหรือเลื่อน', move: 'ลากรูปเพื่อย้าย ลากพื้นว่างเพื่อเลื่อนกระดาน' };
+const TOOLS = { draw: 'ร่างด้วยมือได้เลย ใช้สองนิ้วเพื่อซูมหรือเลื่อน', move: 'ลากรูปเพื่อย้าย ลากพื้นว่างเพื่อเลื่อนกระดาน' };
 function setTool(t) { tool = t; document.querySelectorAll('[data-tool]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tool === t)); hintD(TOOLS[t]); }
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 $('s-dim').onclick = () => { const s = sel(), l = s && sides(s, 1); if (l?.length) askSide(s, (l.find(x => !s.fix?.[x.k]) || l[0]).k); };
@@ -184,7 +206,7 @@ $('s-turn').onclick = () => {
 $('s-kind').onclick = () => $('d-kind').showModal();
 document.querySelectorAll('[data-as]').forEach(b => b.onclick = () => {
   $('d-kind').close(); const s = sel(); if (!s) return; mark(); const a = box(s.raw), c = bounds(s), raw = isLine(s) ? s.raw : s.raw.map(p => [c.x + (p[0] - a.x) * (a.w ? c.w / a.w : 1), c.y + (p[1] - a.y) * (a.h ? c.h / a.h : 1)]);
-  D.shapes[D.shapes.indexOf(s)] = { ...inView(raw, p => convert(p, b.dataset.as)), id: s.id, name: s.name, raw: s.raw, fix: {} }; touch(); pick(s.id);
+  D.shapes[D.shapes.indexOf(s)] = { ...inView(raw, p => convert(p, b.dataset.as)), id: s.id, name: s.name, raw: s.raw, fix: {}, sk: false }; touch(); pick(s.id);
 });
 $('s-del').onclick = () => { if (!sel()) return; mark(); D.shapes = D.shapes.filter(s => s.id !== picked); touch(); pick(null); hintD('ลบแล้ว กด ย้อน เพื่อเอากลับ'); };
 new ResizeObserver(paintD).observe(bd);
