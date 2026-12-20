@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เขียนวาด</title>
+<meta name="description" content="จดด้วยลายมือแล้วได้ข้อความ วาดด้วยนิ้วแล้วได้แบบ">
+<meta name="theme-color" content="#1f48c9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="เขียนวาด">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+@font-face{font-family:Anuphan;font-weight:400;font-display:swap;src:url(font-thai-400.woff2) format('woff2');unicode-range:U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:Anuphan;font-weight:500;font-display:swap;src:url(font-thai-500.woff2) format('woff2');unicode-range:U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:Anuphan;font-weight:700;font-display:swap;src:url(font-thai-700.woff2) format('woff2');unicode-range:U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:Anuphan;font-weight:400;font-display:swap;src:url(font-latin-400.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Anuphan;font-weight:500;font-display:swap;src:url(font-latin-500.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Anuphan;font-weight:700;font-display:swap;src:url(font-latin-700.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11151f);--ink:light-dark(#141a2b,#eef1fa);--dim:light-dark(#56607a,#a5aec6);--line:light-dark(#d5dbea,#303950);--grid:light-dark(#e3e9f7,#222a3d);--soft:light-dark(#edf1fd,#1d2539);--blue:light-dark(#1f48c9,#3159dd);--bt:light-dark(#1f48c9,#9db5ff);--red:light-dark(#cf2430,#ff8088)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overscroll-behavior:none;-webkit-user-select:none;user-select:none;background:var(--bg);color:var(--ink);font:16px/1.5 Anuphan,"Noto Sans Thai",Thonburi,sans-serif;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:10px;background:var(--soft);padding:0 13px;cursor:pointer;white-space:nowrap}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+.go,[aria-pressed=true]{background:var(--blue);color:#fff}
+.row{display:flex;gap:8px;align-items:center;padding:8px 14px}
+.wrap{flex-wrap:wrap}
+.scroll{overflow-x:auto;scrollbar-width:none}.scroll>*{flex:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;max-width:620px;margin:auto;display:flex;flex-direction:column}
+#print{display:none}
+@media print{html,body{height:auto;overflow:visible}body{background:#fff;color:#000}#app{display:none}#print{display:block}#print p{white-space:pre-wrap}#print svg{max-width:100%;max-height:60vh}}
+header{background:var(--blue);color:#fff;display:flex;align-items:center;gap:8px;padding:8px 14px}
+header input{flex:1;background:none;border:0;font-size:20px;font-weight:700;color:#fff;min-height:44px}
+header input::placeholder{color:#fff;opacity:.8}
+header button{background:#fff;color:#1f48c9;font-weight:500}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+.note{font-size:14px;color:var(--dim)}
+</style>
+<div id="app">
+<header><input id="title" aria-label="ชื่อบันทึก" placeholder="ตั้งชื่อบันทึก"><button id="new">บันทึกใหม่</button></header>
+
+<style>
+#text{flex:1;min-height:70px;border:0;background:none;resize:none;padding:12px 16px;font-size:19px;line-height:1.7;outline-offset:-3px!important}
+#inks svg{height:44px;max-width:150px;background:var(--soft);border-radius:8px;padding:4px}
+#pad{position:relative;height:38%;min-height:170px;border-block:2px solid var(--blue);touch-action:none;cursor:crosshair;background:linear-gradient(var(--line),var(--line)) 0 70%/100% 1px no-repeat}
+#pad canvas{position:absolute;inset:0;width:100%;height:100%;color:var(--ink)}
+#hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);pointer-events:none;padding:16px}
+#msg{padding:6px 16px 0;min-height:30px}
+#auto{width:20px;height:20px;accent-color:var(--blue)}
+</style>
+<main id="v-write">
+<textarea id="text" aria-label="ข้อความในบันทึก" placeholder="ข้อความที่แปลงแล้วจะขึ้นตรงนี้ แตะแก้ได้"></textarea>
+<div id="inks" class="row scroll" aria-label="ลายมือเดิมที่เก็บไว้" hidden></div>
+<div id="alts" class="row scroll" hidden></div>
+<div id="msg" class="note" aria-live="polite"></div>
+<div id="pad"><canvas id="ink" role="img" aria-label="ช่องเขียนลายมือ"></canvas><div id="hint">เขียนด้วยนิ้วตรงนี้ ทีละคำหรือวลี<br>แล้วกด แปลงเป็นข้อความ</div></div>
+<div class="row"><button id="read" class="go" style="flex:1">แปลงเป็นข้อความ</button><button id="iundo">ย้อนเส้น</button><button id="iclear">ล้าง</button></div>
+<div class="row scroll" style="padding-top:0"><button id="lang" aria-label="ภาษาที่เขียน">ไทย</button><button id="sp">เว้นวรรค</button><button id="nl">ขึ้นบรรทัด</button><button id="bs">ลบท้าย</button><button id="copy">คัดลอก</button><label class="row note" style="padding:0;min-height:44px"><input type="checkbox" id="auto">แปลงเองเมื่อหยุดเขียน</label></div>
+</main>
+
+<style>
+#board{flex:1;min-height:0;width:100%;touch-action:none;display:block;cursor:crosshair}
+#board text,.th text{font-family:inherit;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+#sel{border-top:2px solid var(--blue)}
+#sel input{width:84px;min-height:44px;border:1px solid var(--dim);border-radius:10px;background:var(--bg);padding:0 8px}
+#sel .name{width:130px}
+select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px}
+</style>
+<main id="v-draw" hidden>
+<div class="row scroll"><button data-tool="draw" aria-pressed="true">วาด</button><button data-tool="move" aria-pressed="false">ย้าย</button><button id="undo">ย้อน</button><button id="dims" aria-pressed="true">ขนาด</button><label class="note row" style="padding:0">1 ช่อง <select id="cell"><option value="0.01">1 ซม.</option><option value="0.1">10 ซม.</option><option value="0.5">50 ซม.</option><option value="1">1 ม.</option></select></label><button id="fit">ดูทั้งหมด</button><button id="png">ส่งออกรูป</button></div>
+<svg id="board" role="img" aria-label="กระดานวาดแบบ"></svg>
+<div id="dmsg" class="note" aria-live="polite" style="padding:6px 16px">วาดเส้น สี่เหลี่ยม หรือวงกลม แตะรูปเพื่อใส่ขนาด ใช้สองนิ้วเพื่อซูม</div>
+<div id="sel" hidden>
+<div class="row wrap" style="padding-bottom:0"><label id="wl">กว้าง <input id="w" type="number" inputmode="decimal" min="0" step="any"></label><label id="hl">สูง <input id="h" type="number" inputmode="decimal" min="0" step="any"></label><span id="unit"></span><label>ชื่อ <input id="name" class="name"></label></div>
+<div class="row scroll"><button id="del" style="color:var(--red)">ลบรูปนี้</button><span class="note">เปลี่ยนเป็น</span><button data-as="line">เส้นตรง</button><button data-as="rect">สี่เหลี่ยม</button><button data-as="oval">วงกลม</button><button data-as="poly">หลายเหลี่ยม</button><button data-as="free">ลายเดิม</button></div>
+</div>
+</main>
+
+<style>
+#q{flex:1;min-height:44px;border:1px solid var(--dim);border-radius:10px;background:none;padding:0 12px}
+#list{flex:1;overflow:auto;padding:0 14px 14px}
+.it{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
+.it .open{flex:1;background:none;text-align:start;display:flex;gap:12px;align-items:center;padding:0;white-space:normal}
+.th{width:84px;height:64px;flex:none;background:var(--soft);border-radius:8px}
+.it p{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+nav button{border-radius:0;background:none;min-height:54px;font-weight:500;color:var(--dim)}
+nav button[aria-pressed=true]{background:var(--soft);color:var(--bt);box-shadow:inset 0 3px var(--bt)}
+</style>
+<main id="v-list" hidden>
+<div class="row"><input id="q" type="search" aria-label="ค้นหาบันทึก" placeholder="ค้นหาบันทึก"></div>
+<div class="row scroll" style="padding-top:0"><button id="inst" class="go" hidden>ติดตั้งแอป</button><button id="pdf">พิมพ์ / PDF</button><button id="bak">สำรองข้อมูล</button><button id="imp">นำเข้า</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<div id="lmsg" class="note" aria-live="polite" style="padding:0 16px 6px">บันทึกอยู่ในเครื่องนี้เท่านั้น ควรกดสำรองเป็นระยะ ลายมือที่แปลงจะถูกส่งให้ Google อ่าน</div>
+<div id="list"></div>
+</main>
+<nav><button data-v="write" aria-pressed="true">เขียน</button><button data-v="draw" aria-pressed="false">วาด</button><button data-v="list" aria-pressed="false">บันทึก</button></nav>
+</div>
+<div id="print"></div>
+<script src="shapes.js"></script>
+<script src="reader.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
