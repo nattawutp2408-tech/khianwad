@@ -23,7 +23,7 @@ async function urlOf(id) {
 }
 const forgetUrl = id => { if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); } };
 
-const DB = { notes: [], words: ['เตรียม', 'ผล', 'Lab', 'cut', 'bale'], lang: 'th', speed: 'fast', since: 0, backed: 0, snooze: 0 };
+const DB = { notes: [], words: ['เตรียม', 'ผล', 'Lab', 'cut', 'bale'], lang: 'th', speed: 'fast', since: 0, backed: 0, snooze: 0, trash: [], tpl: [], pin: null };
 let saveT = 0, broken = false;
 function flush() {
   clearTimeout(saveT); saveT = 0;
@@ -35,7 +35,7 @@ addEventListener('pagehide', () => { if (saveT) flush(); });
 
 const isW = b => b && (b.k === 'text' || b.k === 'check');
 const noteText = n => n.blocks.filter(isW).map(b => (b.k === 'check' ? (b.done ? '[x] ' : '[ ] ') : '') + b.text).filter(s => s.trim()).join('\n');
-const newNote = () => ({ id: uid(), t: Date.now(), title: '', tags: [], pin: false, alts: {}, wait: [], blocks: [] });
+const newNote = () => ({ id: uid(), t: Date.now(), title: '', color: 0, tags: [], pin: false, alts: {}, wait: [], blocks: [] });
 
 /* ไฟล์ที่นำเข้าและข้อมูลรุ่นเก่า ผ่านตัวนี้ทั้งหมด จึงรับเฉพาะรูปแบบที่รู้จัก */
 const N = (v, d = 0) => Number.isFinite(+v) ? +v : d, T = v => typeof v === 'string' ? v : '', A = v => Array.isArray(v) ? v : [];
@@ -46,9 +46,10 @@ const newDraw = () => ({ id: uid(), k: 'draw', shapes: [], cell: 0.5, unit: 'ซ
 // old = รูปจากรุ่นก่อนที่ยังไม่ได้แยกว่าด้านไหนใส่ขนาดเอง
 const drawOf = b => { const c = cellOf(b.cell); return { shapes: cleanShapes(b.shapes), cell: c, unit: ['มม.', 'ซม.', 'ม.'].includes(b.unit) ? b.unit : c < 0.5 ? 'ซม.' : 'ม.', old: b.unit ? !!b.old : true }; };
 const cleanShapes = v => A(v).map((s, i) => {
-  const o = { id: N(s?.id, i + 1), k: s?.k, name: T(s?.name), raw: pts(s?.raw), fix: {}, sk: !!s?.sk };
+  const o = { id: N(s?.id, i + 1), k: s?.k, name: T(s?.name), raw: pts(s?.raw), fix: {}, sk: !!s?.sk, area: !!s?.area };
   for (const k of Object.keys(s?.fix || {})) if (/^(w|h|\d{1,3})$/.test(k)) o.fix[k] = 1;
   if (o.k === 'rect' || o.k === 'oval') Object.assign(o, { x: N(s.x), y: N(s.y), w: Math.max(1e-3, N(s.w, 24)), h: Math.max(1e-3, N(s.h, 24)) });
+  else if (['door', 'win', 'arrow', 'label'].includes(o.k)) { o.v = pts(s.v).map(a => a.slice(0, 2)).slice(0, o.k === 'label' ? 1 : 2); if (o.v.length < (o.k === 'label' ? 1 : 2)) return null; o.flip = N(s.flip) & 3; if (!o.raw.length) o.raw = o.v; }
   else if (o.k === 'poly' || o.k === 'free') { o.v = pts(s.v).map(a => a.slice(0, 2)); o.closed = !!s.closed; if (o.v.length < 2) return null; } else return null;
   return o.raw.length ? o : null;
 }).filter(Boolean);
@@ -62,7 +63,7 @@ function cleanNote(n) {
     o.wait = cleanWait(n?.inks);
     return o;
   }
-  o.tags = [...new Set(A(n.tags).map(T).map(s => s.trim()).filter(Boolean))]; o.pin = !!n.pin; o.wait = cleanWait(n.wait);
+  o.tags = [...new Set(A(n.tags).map(T).map(s => s.trim()).filter(Boolean))]; o.pin = !!n.pin; o.color = [1, 2, 3, 4, 5, 6].includes(n.color) ? n.color : 0; o.wait = cleanWait(n.wait);
   for (const [k, v] of Object.entries(n.alts || {}).slice(-400)) o.alts[k] = A(v).map(T).filter(Boolean).slice(0, 8);
   o.blocks = n.blocks.map(b => {
     const id = ID(b?.id);
@@ -75,9 +76,10 @@ function cleanNote(n) {
   return o;
 }
 const setWords = a => { DB.words = [...new Set(a.map(w => w.trim()).filter(Boolean))].slice(0, 500); };
+const cleanTpl = v => A(v).map(t => ({ id: ID(t?.id), name: T(t?.name).slice(0, 200) || 'แม่แบบ', blocks: cleanNote({ ...t, blocks: A(t?.blocks) }).blocks.filter(b => b.k !== 'img' && b.k !== 'audio') }));
 async function loadAll() {
   const d = await tx('kv', 'readonly', o => o.get('v3'));
-  if (d) { DB.notes = A(d.notes).map(cleanNote); setWords(A(d.words).map(T)); DB.lang = d.lang === 'en' ? 'en' : 'th'; DB.speed = ['fast', 'mid', 'slow'].includes(d.speed) ? d.speed : 'fast'; for (const k of ['since', 'backed', 'snooze']) DB[k] = N(d[k]); if (!DB.since) { DB.since = Date.now(); save(); } return; }
+  if (d) { DB.notes = A(d.notes).map(cleanNote); setWords(A(d.words).map(T)); DB.lang = d.lang === 'en' ? 'en' : 'th'; DB.trash = A(d.trash).map(n => ({ ...cleanNote(n), del: N(n.del, Date.now()) })); DB.tpl = cleanTpl(d.tpl); DB.pin = /^[0-9a-f]{32}$/.test(d.pin?.s) && /^[0-9a-f]{64}$/.test(d.pin?.h) ? { s: d.pin.s, h: d.pin.h, n: N(d.pin.n, 4), bad: N(d.pin.bad), until: N(d.pin.until) } : null; DB.speed = ['fast', 'mid', 'slow'].includes(d.speed) ? d.speed : 'fast'; for (const k of ['since', 'backed', 'snooze']) DB[k] = N(d[k]); if (!DB.since) { DB.since = Date.now(); save(); } return; }
   DB.since = Date.now();
   const old = await tx('kv', 'readonly', o => o.get('all')); // ของเดิมเก็บไว้ที่เดิม ไม่ลบ
   if (old) { DB.notes = A(old.notes).map(cleanNote).filter(n => n.title || n.blocks.length); if (old.words) setWords(DB.words.concat(A(old.words).map(T))); }
@@ -87,7 +89,7 @@ async function loadAll() {
   save();
 }
 async function sweep() { // ลบรูปและเสียงที่ไม่มีบันทึกไหนใช้แล้ว
-  const used = new Set(DB.notes.flatMap(n => n.blocks.map(b => b.m)));
+  const used = new Set(DB.notes.concat(DB.trash).flatMap(n => n.blocks.map(b => b.m)));
   for (const k of await media.keys()) if (!used.has(k)) await media.del(k);
 }
 
@@ -99,7 +101,7 @@ function fromData(s) {
   return new Blob([u], { type: m[1] });
 }
 async function backupBlob() {
-  const parts = [`{"app":"khianwad","v":3,"words":${JSON.stringify(DB.words)},"notes":${JSON.stringify(DB.notes)},"media":{`]; let c = '';
+  const parts = [`{"app":"khianwad","v":3,"words":${JSON.stringify(DB.words)},"tpl":${JSON.stringify(DB.tpl)},"notes":${JSON.stringify(DB.notes)},"media":{`]; let c = '';
   for (const b of DB.notes.flatMap(n => n.blocks)) if (b.m) { const m = await media.get(b.m); if (m) { parts.push(new Blob([`${c}${JSON.stringify(b.m)}:${JSON.stringify(await toData(m))}`])); c = ','; } }
   parts.push('}}'); return new Blob(parts, { type: 'application/json' });
 }
@@ -109,8 +111,9 @@ async function restore(file) {
   for (const n of d.notes.map(cleanNote)) {
     const i = DB.notes.findIndex(x => x.id === n.id); if (i >= 0 && DB.notes[i].t >= n.t) continue;
     for (const b of n.blocks) if (b.m) { const m = fromData(d.media?.[b.m]); if (m) { await media.put(b.m, m); forgetUrl(b.m); } }
-    if (i < 0) { DB.notes.push(n); add++; } else { DB.notes[i] = n; upd++; }
+    DB.trash = DB.trash.filter(x => x.id !== n.id); if (i < 0) { DB.notes.push(n); add++; } else { DB.notes[i] = n; upd++; }
   }
+  for (const t of cleanTpl(d.tpl)) if (!DB.tpl.some(x => x.id === t.id)) DB.tpl.push(t);
   setWords(DB.words.concat(A(d.words).map(T))); save(); return { add, upd };
 }
 async function give(files) { // แชร์ถ้าเครื่องรองรับ ไม่งั้นดาวน์โหลด

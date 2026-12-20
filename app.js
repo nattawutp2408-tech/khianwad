@@ -1,4 +1,5 @@
 const ICONS = {
+  file: 'M6 3h8l4 4v14H6zM9 12h6M9 16h6', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6',
   back: 'M15 5l-7 7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01', plus: 'M12 5v14M5 12h14', search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   pen: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', key: 'M3 7h18v10H3zM7 10.5h.01M11 10.5h.01M15 10.5h.01M8 14h8', wave: 'M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4', mic: 'M12 4a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0v-5A2.5 2.5 0 0 1 12 4zM6 11a6 6 0 0 0 12 0M12 17v3', shape: 'M4 5h10v9H4zM10 17a5 5 0 1 0 10 0 5 5 0 1 0-10 0',
   play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', stop: 'M7 7h10v10H7z', x: 'M6 6l12 12M18 6L6 18', check: 'M4 4h16v16H4zM8 12l3 3 5-6', empty: 'M4 4h16v16H4z', pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', cam: 'M4 8h4l1.5-2h5L16 8h4v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', img: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5', tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01'
@@ -13,11 +14,11 @@ function show(v) {
   if (view === 'draw' && v !== 'draw') endDraw();
   if (view === 'photo' && v !== 'photo') endPhoto();
   if (cur && !['note', 'draw', 'photo'].includes(v)) leaveNote();
-  view = v; for (const k of ['list', 'note', 'draw', 'photo', 'set']) $('v-' + k).hidden = k !== v;
-  if (v === 'list') drawList(); if (v === 'note') { renderNote(); paint(); } if (v === 'set') openSettings();
+  view = v; for (const k of ['list', 'note', 'draw', 'photo', 'set', 'trash']) $('v-' + k).hidden = k !== v;
+  if (v === 'list') drawList(); if (v === 'note') { renderNote(); paint(); } if (v === 'set') openSettings(); if (v === 'trash') { sureId = ''; drawTrash(); }
 }
 function go(v) { window.history.pushState({ v }, ''); show(v); }
-addEventListener('popstate', e => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); show(e.state?.v || 'list'); });
+addEventListener('popstate', e => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); if (!$('lk').hidden && !locked) closePad(); show(e.state?.v || 'list'); });
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => window.history.back());
 
 /* ---------- รายการบันทึก ---------- */
@@ -31,8 +32,9 @@ function drawList() {
     const txt = noteText(n).replace(/\[[x ]\] /g, '').split('\n').filter(Boolean), head = n.title || txt.shift() || 'ไม่มีชื่อ';
     const has = [['audio', 'mic', 'เสียง'], ['img', 'img', 'รูปถ่าย'], ['draw', 'shape', 'รูปวาด']].map(([k, i, l]) => { const c = n.blocks.filter(b => b.k === k).length; return c ? `<span>${icon(i)}${l} ${c}</span>` : ''; }).join(''), ck = n.blocks.filter(b => b.k === 'check');
     const pic = n.blocks.find(b => b.k === 'img'), dr = n.blocks.find(b => b.k === 'draw' && b.shapes.length);
-    return `<button class="item" data-o="${esc(n.id)}"><span class="tx"><b>${n.pin ? icon('pin') : ''}${esc(head.slice(0, 80))}</b>${txt.length ? `<span class="sn">${esc(txt.join(' ').slice(0, 160))}</span>` : ''}<span class="meta">${new Date(n.t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}${ck.length ? `<span>${icon('check')}${ck.filter(b => b.done).length}/${ck.length}</span>` : ''}${has}</span></span>${pic ? `<img class="th" data-m="${esc(pic.m)}" alt="">` : dr ? drawSvg(dr, 'th', true) : ''}</button>`;
+    return `<button class="item" data-o="${esc(n.id)}" style="--c:${COLORS[n.color] || 'transparent'}"><span class="tx"><b>${n.pin ? icon('pin') : ''}${esc(head.slice(0, 80))}</b>${txt.length ? `<span class="sn">${esc(txt.join(' ').slice(0, 160))}</span>` : ''}<span class="meta">${new Date(n.t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}${ck.length ? `<span>${icon('check')}${ck.filter(b => b.done).length}/${ck.length}</span>` : ''}${has}</span></span>${pic ? `<img class="th" data-m="${esc(pic.m)}" alt="">` : dr ? drawSvg(dr, 'th', true) : ''}</button>`;
   }).join('') || `<p class="none">${q || filter ? 'ไม่พบบันทึกที่ค้นหา' : 'ยังไม่มีบันทึก กด จดใหม่ เพื่อเริ่ม'}</p>`;
+  if (DB.trash.length && !q && !filter) $('list').insertAdjacentHTML('beforeend', `<button class="tolist" data-trash>${icon('trash')} ถังขยะ ${DB.trash.length}</button>`);
   fillImgs($('list'));
 }
 const DAY = 86400000;
@@ -49,7 +51,7 @@ const fillImgs = el => el.querySelectorAll('img[data-m]').forEach(async i => { c
 $('tags').onclick = e => { const b = e.target.closest('button'); if (b) { filter = b.dataset.t; drawList(); } };
 $('q').oninput = drawList;
 $('find').onclick = () => { const b = $('qbox'); b.hidden = !b.hidden; if (b.hidden) { $('q').value = ''; drawList(); } else $('q').focus(); };
-$('list').onclick = e => { const b = e.target.closest('[data-o]'); if (b) openNote(DB.notes.find(n => n.id === b.dataset.o), ''); };
+$('list').onclick = e => { if (e.target.closest('[data-trash]')) return go('trash'); const b = e.target.closest('[data-o]'); if (b) openNote(DB.notes.find(n => n.id === b.dataset.o), ''); };
 function create(p) { const n = newNote(); if (filter) n.tags = [filter]; DB.notes.push(n); openNote(n, p); }
 $('new').onclick = () => create('write');
 $('newmic').onclick = () => { create('voice'); };
@@ -60,7 +62,7 @@ let act = null, pos = null, tgt = null, draft = null, panel = '', typing = null;
 const blk = id => cur?.blocks.find(b => b.id === id);
 const touch = () => { if (cur) cur.t = Date.now(); save(); };
 function openNote(n, p) {
-  cur = n; act = pos = tgt = draft = typing = null; $('title').value = n.title; setPanel(p || ''); go('note');
+  cur = n; act = pos = tgt = draft = typing = null; sorting = false; $('sortbar').hidden = true; $('nbar').hidden = false; tint(); $('title').value = n.title; setPanel(p || ''); go('note');
   if (p) { writable(); renderNote(); }
 }
 function leaveNote() {
@@ -111,7 +113,8 @@ function blockHtml(b) {
 function renderNote() {
   if (!cur) return;
   $('ntags').hidden = !cur.tags.length; $('ntags').innerHTML = cur.tags.map(t => `<button>${esc(t)}</button>`).join('');
-  $('blocks').innerHTML = cur.blocks.map(blockHtml).join('') || `<p class="none">กด เขียน พิมพ์ หรือ พูด เพื่อเริ่ม</p>`;
+  $('blocks').classList.toggle('sorting', sorting);
+  $('blocks').innerHTML = cur.blocks.map(b => sorting ? `<div class="mv">${blockHtml(b)}<span><button data-mv="-1" data-for="${b.id}" aria-label="เลื่อนขึ้น">${icon('up')}</button><button data-mv="1" data-for="${b.id}" aria-label="เลื่อนลง">${icon('down')}</button></span></div>` : blockHtml(b)).join('') || `<p class="none">กด เขียน พิมพ์ หรือ พูด เพื่อเริ่ม</p>`;
   fillImgs($('blocks')); drawPlayer(); see();
 }
 function renderBlock(id) {
@@ -267,6 +270,7 @@ $('title').onfocus = () => commit();
 /* ---------- แตะในบันทึก ---------- */
 $('blocks').onclick = e => {
   if (e.target.closest('textarea')) return;
+  if (sorting) { const m = e.target.closest('[data-mv]'); if (m) shift(m.dataset.for, +m.dataset.mv); return; }
   const el = e.target.closest('[data-b]'), b = el && blk(el.dataset.b);
   if (!b) { if (!cur.blocks.length || typing) return; commit(); act = cur.blocks[cur.blocks.length - 1].id; pos = null; tgt = null; if (panel) writable(); return renderNote(); }
   if (e.target.closest('[data-tick]')) { b.done = !b.done; touch(); return renderBlock(b.id); }
@@ -326,7 +330,7 @@ $('tf').onsubmit = e => { e.preventDefault(); const t = $('tn').value.trim().sli
 $('a-tag').onclick = () => { $('d-add').close(); tagMenu(); }; $('ntags').onclick = tagMenu;
 
 /* ---------- เมนู ⋯ ---------- */
-$('menu').onclick = () => { if (typing) endType(); commit(); $('m-pin').textContent = cur.pin ? 'เลิกปักหมุด' : 'ปักหมุดไว้บนสุด'; $('m-lang').textContent = `ภาษาลายมือและเสียง: ${DB.lang === 'th' ? 'ไทย' : 'อังกฤษ'}`; $('m-png').hidden = !cur.blocks.some(b => b.k === 'img' || b.k === 'draw' && b.shapes.length); $('d-menu').showModal(); };
+$('menu').onclick = () => { if (sorting) setSorting(false); colorRow(); if (typing) endType(); commit(); $('m-pin').textContent = cur.pin ? 'เลิกปักหมุด' : 'ปักหมุดไว้บนสุด'; $('m-lang').textContent = `ภาษาลายมือและเสียง: ${DB.lang === 'th' ? 'ไทย' : 'อังกฤษ'}`; $('m-png').hidden = !cur.blocks.some(b => b.k === 'img' || b.k === 'draw' && b.shapes.length); $('d-menu').showModal(); };
 const item = (id, f) => { $(id).onclick = () => { $('d-menu').close(); f(); }; };
 const full = () => [cur.title, noteText(cur)].filter(Boolean).join('\n');
 item('m-pin', () => { cur.pin = !cur.pin; save(); toast(cur.pin ? 'ปักหมุดแล้ว' : 'เลิกปักหมุดแล้ว'); });
@@ -336,13 +340,13 @@ item('m-share', async () => { if (!navigator.share) return toast('เครื�
 item('m-png', async () => { try { const f = []; for (const b of cur.blocks) if (b.k === 'img') f.push(new File([await photoBlob(b)], `photo-${stamp()}-${f.length + 1}.jpg`, { type: 'image/jpeg' })); else if (b.k === 'draw' && b.shapes.length) f.push(new File([await drawPng(b)], `sketch-${stamp()}-${f.length + 1}.png`, { type: 'image/png' })); await give(f); } catch { toast('ส่งออกรูปไม่ได้'); } });
 item('m-lang', () => { DB.lang = DB.lang === 'th' ? 'en' : 'th'; save(); toast(`เปลี่ยนเป็นภาษา${DB.lang === 'th' ? 'ไทย' : 'อังกฤษ'}แล้ว`); });
 item('m-pdf', async () => {
-  const h = []; for (const b of cur.blocks) h.push(isW(b) ? `<p>${b.k === 'check' ? (b.done ? '☑ ' : '☐ ') : ''}${esc(b.text)}</p>` : b.k === 'img' ? await photoBlob(b).then(x => `<img src="${URL.createObjectURL(x)}">`, () => '') : b.k === 'draw' && b.shapes.length ? drawSvg(b, '').replace(/var\(--(ink|bt|dim)\)/g, '#111') : b.k === 'audio' ? `<p>[เสียง ${clock(b.dur)}]</p>` : '');
+  const h = []; for (const b of cur.blocks) h.push(isW(b) ? `<p>${b.k === 'check' ? (b.done ? '☑ ' : '☐ ') : ''}${esc(b.text)}</p>` : b.k === 'img' ? await photoBlob(b).then(x => `<img src="${URL.createObjectURL(x)}">`, () => '') : b.k === 'draw' && b.shapes.length ? drawSvg(b, '').replace(/var\(--(ink|bt|dim)\)/g, '#111').replace(/var\(--bg\)/g, '#fff') : b.k === 'audio' ? `<p>[เสียง ${clock(b.dur)}]</p>` : '');
   $('print').innerHTML = `<h1>${esc(cur.title || 'บันทึก')}</h1>${h.join('')}`; await Promise.all([...$('print').querySelectorAll('img')].map(i => i.decode().catch(() => {}))); window.print();
 });
-item('m-del', () => { const n = cur; leaveNote(); DB.notes = DB.notes.filter(x => x !== n); save(); window.history.back(); toast('ลบบันทึกแล้ว', () => { DB.notes.push(n); save(); if (view === 'list') drawList(); }); });
+item('m-del', () => { const n = cur; leaveNote(); const had = DB.notes.includes(n); if (had) bin(n); window.history.back(); toast(had ? 'ย้ายไปถังขยะแล้ว' : 'ลบบันทึกว่างแล้ว', had ? () => { unbin(n.id); if (view === 'list') drawList(); } : undefined); });
 
 /* ---------- ตั้งค่า ---------- */
-async function openSettings() { $('words').value = DB.words.join('\n'); $('smsg').textContent = ''; lastBak(); $('speed').value = DB.speed; try { const e = await navigator.storage.estimate(); $('used').textContent = `ใช้ที่เก็บไป ${(e.usage / 1048576).toFixed(1)} MB`; } catch { $('used').textContent = ''; } }
+async function openSettings() { $('words').value = DB.words.join('\n'); $('smsg').textContent = ''; lastBak(); pinUi(); $('speed').value = DB.speed; try { const e = await navigator.storage.estimate(); $('used').textContent = `ใช้ที่เก็บไป ${(e.usage / 1048576).toFixed(1)} MB`; } catch { $('used').textContent = ''; } }
 $('speed').onchange = () => { DB.speed = $('speed').value; save(); };
 $('words').oninput = () => { setWords($('words').value.split('\n')); save(); };
 $('bak').onclick = async () => { $('smsg').textContent = 'กำลังเตรียมไฟล์…'; $('smsg').textContent = await backup() ? `สำรอง ${DB.notes.length} บันทึกแล้ว เก็บไฟล์ไว้นอกเครื่องนี้ด้วย เช่น ใน Google Drive` : 'ยังไม่ได้สำรอง ลองอีกครั้ง'; lastBak(); };
@@ -366,15 +370,17 @@ async function arrive(how) {
 }
 
 /* ---------- เริ่ม ---------- */
+function boot() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ear) { hush(); vui(); } } else catchUp(); });
 new ResizeObserver(paint).observe($('pad'));
 (async () => {
   const how = new URLSearchParams(location.search).get('go'); window.history.replaceState({ v: 'list' }, '', location.pathname);
-  try { await loadAll(); sweep().catch(() => {}); } catch { broken = true; toast('เครื่องนี้ไม่ยอมให้เก็บข้อมูล บันทึกจะหายเมื่อปิดแอป'); }
-  show('list'); navigator.storage?.persist?.(); catchUp(); if (how) arrive(how).catch(() => toast('รับข้อมูลที่แชร์มาไม่ได้'));
+  try { await loadAll(); purge(); sweep().catch(() => {}); } catch { broken = true; toast('เครื่องนี้ไม่ยอมให้เก็บข้อมูล บันทึกจะหายเมื่อปิดแอป'); }
+  show('list'); navigator.storage?.persist?.(); catchUp(); lock(); document.body.classList.remove('boot'); if (how) whenOpen(() => arrive(how).catch(() => toast('รับข้อมูลที่แชร์มาไม่ได้')));
   if ('serviceWorker' in navigator) {
     const had = navigator.serviceWorker.controller, t = Date.now();
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && view === 'list' && Date.now() - t < 20000) location.reload(); });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();
+}

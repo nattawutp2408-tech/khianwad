@@ -42,7 +42,7 @@ header input{background:none;border:0;min-height:44px;color:#fff}header input::p
 .sn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--dim);font-size:15px;overflow-wrap:anywhere}
 .meta{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--dim);font-size:13px}.meta .ic{width:15px;height:15px;vertical-align:-3px;margin-right:3px}
 .th{width:64px;height:64px;object-fit:cover;border-radius:10px;background:var(--soft);flex:none}
-.fab{position:absolute;right:16px;bottom:20px;display:flex;gap:10px}.fab button{min-height:58px;min-width:58px;border-radius:29px;background:var(--blue);color:#fff;font-weight:500;font-size:18px;padding:0 20px;box-shadow:0 3px 12px #0005}.fab #newmic{background:var(--bg);color:var(--bt);border:2px solid var(--blue);padding:0}
+.fab{position:absolute;right:16px;bottom:20px;display:flex;gap:10px}.fab button{min-height:58px;min-width:58px;border-radius:29px;background:var(--blue);color:#fff;font-weight:500;font-size:18px;padding:0 20px;box-shadow:0 3px 12px #0005}.fab #newmic,.fab #fromtpl{background:var(--bg);color:var(--bt);border:2px solid var(--blue);padding:0}
 #blocks{flex:1;overflow:auto;padding:12px 18px 40px;font-size:20px;line-height:1.75}
 .bl{position:relative}.t{flex:1;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.75em}.check{display:flex;align-items:flex-start;gap:2px}.box{background:none!important;margin:-4px 0 0 -12px;padding:0 10px}.done .t{text-decoration:line-through;color:var(--dim)}
 .w{border-radius:5px}.dr{border-bottom:3px solid var(--bt);border-radius:0}.tg{background:var(--blue);color:#fff}.wait{color:var(--dim);font-size:.8em}.ph{color:var(--dim)}
@@ -59,6 +59,12 @@ svg text{font-family:inherit;paint-order:stroke;stroke:var(--bg);stroke-linejoin
 #p-voice{text-align:center;padding:12px 16px 20px;background:var(--soft)}.two{display:inline-flex;background:var(--bg);border-radius:14px}.two button{font-size:15px}.two [aria-pressed=true]{background:var(--blue);color:#fff}
 #mic{display:block;margin:14px auto 8px;width:84px;height:84px;border-radius:50%;background:var(--blue);color:#fff;padding:0}#mic .ic{width:36px;height:36px}#mic.live{background:var(--red);color:var(--bg)}#vmsg{min-height:1.6em;font-size:15px}
 #board{flex:1;min-height:0;width:100%;touch-action:none;display:block}#dmsg{padding:4px 16px;font-size:14px;color:var(--dim)}
+#v-draw .bar{grid-template-columns:repeat(6,minmax(0,1fr))}#sel [aria-pressed=true]{background:var(--blue);color:#fff}
+#strip{height:5px;flex:none}.item{border-left:5px solid var(--c);padding-left:10px}.tolist{width:100%;text-align:start;color:var(--dim);margin-top:8px;padding:0 10px}
+.mv{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}.mv>.bl{flex:1;pointer-events:none;max-height:150px;overflow:hidden}.mv .rm{display:none}.mv>span{display:flex;flex:none;gap:4px}.mv button[data-mv]{background:var(--soft);padding:0}
+.cols{display:flex;gap:6px;padding:4px 10px 10px}.cols button{flex:1;min-width:0;padding:0;background:none}.cols button::before{content:"";display:block;width:32px;height:32px;margin:auto;border-radius:50%;background:var(--c);border:1px solid var(--dim)}.cols [aria-pressed=true]::before{outline:3px solid var(--bt);outline-offset:3px}
+.trow{display:flex}.trow .m{flex:1}.trs{border-bottom:1px solid var(--line);padding:12px 0}.trs b{display:block;font-weight:500;overflow-wrap:anywhere}.trs>div{margin-top:6px}
+#lk{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}#lkt{font-size:22px;font-weight:500}#lkd{display:flex;gap:14px;height:18px}#lkd i{width:16px;height:16px;border-radius:50%;border:2px solid var(--bt)}#lkd .on{background:var(--bt)}#lkm{min-height:3.2em;max-width:320px;color:var(--red);font-size:15px}#lkp{display:grid;grid-template-columns:repeat(3,76px);gap:12px}#lkp button{height:68px;border-radius:34px;background:var(--soft);font-size:26px;padding:0}.locked main,.boot main{display:none!important}
 #bw{flex:1;min-height:0;position:relative;display:flex}#dempty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--dim);pointer-events:none;padding:20px}
 #tidy{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);min-height:54px;border-radius:27px;padding:0 28px;background:var(--blue);color:#fff;font-weight:500;font-size:18px;box-shadow:0 3px 12px #0005;white-space:nowrap}
 #sel{display:flex;gap:8px;overflow-x:auto;padding:6px 12px 8px;scrollbar-width:none;font-size:15px;flex:none}#sel button{flex:none;background:var(--soft)}#sel .go{background:var(--blue)}
@@ -66,7 +72,7 @@ svg text{font-family:inherit;paint-order:stroke;stroke:var(--bg);stroke-linejoin
 #vgo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}#vgo button{min-height:104px;border-radius:18px;background:var(--bg);font-weight:500;border:2px solid var(--blue);color:var(--bt)}#vgo .ic{display:block;width:36px;height:36px;margin:0 auto 4px}
 header select{min-height:44px;border:1px solid #fff8;border-radius:10px;background:var(--blue);color:#fff;padding:0 6px}
 #v-set .in{flex:1;overflow:auto;padding:16px 18px 40px}#v-set h2{font-size:18px;font-weight:500;margin:22px 0 4px}#v-set h2:first-child{margin-top:0}#v-set p{margin:0 0 10px}#words{width:100%;border:1px solid var(--dim);border-radius:12px;background:none;padding:10px 14px}.go{background:var(--blue);color:#fff;font-weight:500}.so{background:var(--soft)}
-dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink);padding:10px 12px 20px;width:100%;max-width:640px;margin:auto auto 0;max-height:80vh}dialog::backdrop{background:#0008}dialog .m{display:block;width:100%;text-align:start;min-height:52px;font-size:17px}dialog .m .ic{margin-right:14px}dialog h2{font-size:24px;margin:6px 12px 8px;overflow-wrap:anywhere}
+dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink);padding:10px 12px 20px;width:100%;max-width:640px;margin:auto auto 0;max-height:80vh}dialog::backdrop{background:#0008}dialog .m{display:block;width:100%;text-align:start;min-height:52px;font-size:17px}dialog .m .ic{margin-right:14px}dialog{overflow:auto}dialog h2{font-size:24px;margin:6px 12px 8px;overflow-wrap:anywhere}
 .opts{display:flex;flex-wrap:wrap;gap:8px;padding:0 8px 10px}.opts button{background:var(--soft);font-size:19px;min-height:50px;padding:0 18px}.opts [aria-pressed=true]{background:var(--blue);color:#fff}.bad{color:var(--red)}
 .ph0{display:block;position:relative;width:100%;padding:0;border-radius:0;background:var(--soft);max-height:420px}.ph0 img,.ov{display:block;width:100%;height:100%;object-fit:contain}.ph0 img{max-height:420px;min-height:80px}.ov{position:absolute;inset:0}
 #pboard{flex:1;min-height:0;width:100%;touch-action:none;display:block;background:#14161c}#pmsg{padding:4px 16px;font-size:14px;color:var(--dim)}#psel{display:flex;gap:8px;padding:6px 12px 8px}#psel button{background:var(--soft)}
@@ -76,25 +82,26 @@ dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
-<body>
+<body class="boot">
 <main id="v-list">
 <header><h1>บันทึกของฉัน</h1><button id="find" data-ic="search" aria-label="ค้นหา"></button><button id="gear" data-ic="gear" aria-label="ตั้งค่า"></button></header>
 <div id="qbox" hidden><input id="q" type="search" placeholder="ค้นหาในบันทึก" aria-label="ค้นหาในบันทึก"></div>
 <div id="remind" hidden><span id="rtext"></span><div><button id="rgo" class="go">สำรองตอนนี้</button><button id="rno">เตือนพรุ่งนี้</button></div></div><div id="tags" class="chips" hidden></div><div id="list"></div>
-<div class="fab"><button id="newmic" data-ic="mic" aria-label="จดด้วยเสียง"></button><button id="new" data-ic="plus"> จดใหม่</button></div>
+<div class="fab"><button id="fromtpl" data-ic="file" aria-label="เริ่มจากแม่แบบ"></button><button id="newmic" data-ic="mic" aria-label="จดด้วยเสียง"></button><button id="new" data-ic="plus"> จดใหม่</button></div>
 </main>
 <main id="v-note" hidden>
 <header><button data-back data-ic="back" aria-label="กลับ"></button><input id="title" placeholder="ตั้งชื่อ (ไม่ใส่ก็ได้)" aria-label="ชื่อบันทึก"><button id="menu" data-ic="more" aria-label="เมนู"></button></header>
-<div id="ntags" class="chips" hidden></div><div id="blocks"></div>
-<div class="bar"><button data-p="write" data-ic="pen">เขียน</button><button id="type" data-ic="key">พิมพ์</button><button data-p="voice" data-ic="mic">เสียง</button><button id="dodraw" data-ic="shape">วาด</button><button id="add" data-ic="plus">เพิ่ม</button></div>
+<div id="strip"></div><div id="ntags" class="chips" hidden></div><div id="blocks"></div>
+<div class="bar" id="sortbar" hidden style="display:flex"><span style="flex:1;align-self:center" class="dimt">กดลูกศรเพื่อเลื่อน</span><button id="sortdone" class="go" style="flex:none;padding:0 28px;font-size:17px">เสร็จ</button></div>
+<div class="bar" id="nbar"><button data-p="write" data-ic="pen">เขียน</button><button id="type" data-ic="key">พิมพ์</button><button data-p="voice" data-ic="mic">เสียง</button><button id="dodraw" data-ic="shape">วาด</button><button id="add" data-ic="plus">เพิ่ม</button></div>
 <div id="p-write" hidden><div id="msg" aria-live="polite"></div><div id="pad"><canvas id="ink" role="img" aria-label="ช่องเขียนลายมือ"></canvas><div id="hint">เขียนด้วยนิ้วตรงนี้</div></div><div class="keys"><button id="sp">เว้นวรรค</button><button id="nl">บรรทัดใหม่</button><button id="bs">ลบ</button></div></div>
 <div id="p-voice" hidden><div id="vgo"><button data-vm="text" data-ic="mic">พูดเป็นข้อความ</button><button data-vm="rec" data-ic="wave">อัดเสียง</button></div><button id="mic" class="live" data-ic="stop" aria-label="หยุด" hidden></button><div id="vmsg" aria-live="polite"></div></div>
 </main>
 <main id="v-draw" hidden>
 <header><button id="dcancel">ยกเลิก</button><h1></h1><label>หน่วย <select id="cunit"><option>มม.</option><option>ซม.</option><option>ม.</option></select></label><button data-back style="font-weight:700">เสร็จ</button></header>
 <div id="bw"><svg id="board" role="img" aria-label="กระดานวาด"></svg><div id="dempty">วาดด้วยนิ้วตรงนี้<br>ร่างให้ครบก่อน แล้วค่อยกด ปรับให้ตรง</div><button id="tidy" hidden></button></div><div id="dmsg" aria-live="polite"></div>
-<div id="sel" hidden><button id="s-dim" class="go">ใส่ขนาด</button><button id="s-name">ชื่อ</button><button id="s-copy">ทำซ้ำ</button><button id="s-turn">หมุน</button><button id="s-kind">เปลี่ยนทรง</button><button id="s-del" class="bad">ลบ</button></div>
-<div class="bar"><button data-tool="draw">วาด</button><button data-tool="move">เลือก ย้าย</button><button id="undo">ย้อน</button><button id="redo">ทำคืน</button><button id="fit">พอดีจอ</button></div>
+<div id="sel" hidden><button id="s-dim" class="go">ใส่ขนาด</button><button id="s-name">ชื่อ</button><button id="s-area">พื้นที่</button><button id="s-copy">ทำซ้ำ</button><button id="s-turn">หมุน</button><button id="s-kind">เปลี่ยนทรง</button><button id="s-del" class="bad">ลบ</button></div>
+<div class="bar"><button data-tool="draw">วาด</button><button data-tool="move">เลือก ย้าย</button><button id="put">ใส่</button><button id="undo">ย้อน</button><button id="redo">ทำคืน</button><button id="fit">พอดีจอ</button></div>
 </main>
 <main id="v-photo" hidden>
 <header><button id="pcancel">ยกเลิก</button><h1></h1><button id="pundo">ย้อน</button><button data-back style="font-weight:700">เสร็จ</button></header>
@@ -102,23 +109,31 @@ dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink
 <div id="psel" hidden><button id="p-edit"></button><button id="p-del" class="bad">ลบ</button></div>
 <div class="bar"><button data-pt="dim">ขนาด</button><button data-pt="arrow">ลูกศร</button><button data-pt="oval">วง</button><button data-pt="text">ข้อความ</button><button data-pt="pen">ขีดเขียน</button></div>
 </main>
+<main id="v-trash" hidden>
+<header><button data-back data-ic="back" aria-label="กลับ"></button><h1>ถังขยะ</h1></header>
+<div style="flex:1;overflow:auto;padding:12px 18px 40px"><p class="dimt" style="margin:0">บันทึกที่ลบจะอยู่ที่นี่ 30 วัน และไม่รวมในไฟล์สำรอง</p><div id="trlist"></div><button id="empty" class="bad" hidden></button></div>
+</main>
 <main id="v-set" hidden>
 <header><button data-back data-ic="back" aria-label="กลับ"></button><h1>ตั้งค่า</h1></header>
 <div class="in"><button id="inst" class="go" hidden style="width:100%;margin-bottom:16px">ติดตั้งแอปลงเครื่อง</button>
 <h2>สำรองข้อมูล</h2><p class="dimt">บันทึก รูป และเสียงอยู่ในเครื่องนี้เท่านั้น ควรสำรองเป็นระยะ แอปจะเตือนเมื่อเกิน 7 วัน<br><span id="when"></span> <span id="used"></span></p><button id="bak" class="so">สำรองข้อมูล</button> <button id="imp" class="so">นำเข้า</button><input id="file" type="file" accept=".json,application/json" hidden><p id="smsg" aria-live="polite" class="dimt"></p>
 <h2><label for="speed">ล้างช่องเขียนหลังหยุดเขียน</label></h2><select id="speed" class="so" style="min-height:48px;border:0;border-radius:12px;padding:0 14px"><option value="fast">เร็ว</option><option value="mid">ปานกลาง</option><option value="slow">ช้า</option></select>
 <h2><label for="words">คำที่ใช้บ่อย</label></h2><p class="dimt">บรรทัดละคำ แอปจะเลือกคำเหล่านี้ก่อนเมื่ออ่านลายมือ</p><textarea id="words" rows="8"></textarea>
-<h2>ความเป็นส่วนตัว</h2><p class="dimt">ลายมือที่เขียนและเสียงแบบพูดเป็นข้อความถูกส่งให้ Google แปลง ส่วนเสียงที่อัดเก็บ รูปถ่าย และรูปวาดไม่ถูกส่งออกจากเครื่อง</p><p class="dimt">รุ่น 5.1</p></div>
+<h2>ล็อกด้วย PIN</h2><p class="dimt">กันคนอื่นหยิบเครื่องมาเปิดดู ไม่ได้เข้ารหัสข้อมูลหรือไฟล์สำรอง ถ้าลืม PIN จะกู้ไม่ได้ ควรสำรองข้อมูลก่อนตั้ง</p><button id="pinset" class="so"></button> <button id="pinoff" class="bad" hidden>ปิด PIN</button>
+<h2>ความเป็นส่วนตัว</h2><p class="dimt">ลายมือที่เขียนและเสียงแบบพูดเป็นข้อความถูกส่งให้ Google แปลง ส่วนเสียงที่อัดเก็บ รูปถ่าย และรูปวาดไม่ถูกส่งออกจากเครื่อง</p><p class="dimt">รุ่น 6</p></div>
 </main>
 <dialog id="d-word"><h2 id="wh"></h2><div id="wo" class="opts"></div><button class="m" id="wr">เขียนคำนี้ใหม่</button><button class="m" id="wt2">พิมพ์แก้</button><button class="m" id="wa">เขียนต่อหลังคำนี้</button><button class="m bad" id="wd">ลบคำนี้</button></dialog>
 <dialog id="d-add"><button class="m" id="a-rec" data-ic="wave">อัดเสียง</button><button class="m" id="a-check" data-ic="check">เช็กลิสต์</button><button class="m" id="a-cam" data-ic="cam">ถ่ายรูป</button><button class="m" id="a-img" data-ic="img">เลือกรูปในเครื่อง</button><button class="m" id="a-tag" data-ic="tag">ติดป้าย</button></dialog>
 <dialog id="d-tag"><h2>ติดป้าย</h2><div id="tl" class="opts"></div><form id="tf" style="display:flex;gap:8px;padding:0 8px"><input id="tn" placeholder="ป้ายใหม่" aria-label="ป้ายใหม่" maxlength="30"><button class="go">เพิ่ม</button></form></dialog>
-<dialog id="d-menu"><button class="m" id="m-pin"></button><button class="m" id="m-tag">ติดป้าย</button><button class="m" id="m-copy">คัดลอกข้อความ</button><button class="m" id="m-share">แชร์ข้อความ</button><button class="m" id="m-png">ส่งออกรูปทั้งหมด</button><button class="m" id="m-pdf">พิมพ์หรือบันทึกเป็น PDF</button><button class="m" id="m-lang"></button><button class="m bad" id="m-del">ลบบันทึกนี้</button></dialog>
+<dialog id="d-menu"><button class="m" id="m-pin"></button><button class="m" id="m-tag">ติดป้าย</button><div id="m-col" class="cols" role="group" aria-label="สีบันทึก"></div><button class="m" id="m-sort">จัดลำดับ</button><button class="m" id="m-tpl">ใช้เป็นแม่แบบ</button><button class="m" id="m-copy">คัดลอกข้อความ</button><button class="m" id="m-share">แชร์ข้อความ</button><button class="m" id="m-png">ส่งออกรูปทั้งหมด</button><button class="m" id="m-pdf">พิมพ์หรือบันทึกเป็น PDF</button><button class="m" id="m-lang"></button><button class="m bad" id="m-del">ลบบันทึกนี้</button></dialog>
 <dialog id="d-dim"><h2 id="dq"></h2><form id="df" class="frm"><input id="dv" inputmode="decimal" autocomplete="off" aria-labelledby="dq"><select id="du" aria-label="หน่วย"><option>มม.</option><option>ซม.</option><option>ม.</option></select><button class="go">ตกลง</button></form><div id="de" class="dimt" aria-live="polite"></div></dialog>
 <dialog id="d-name"><h2 id="nh"></h2><form id="nf" class="frm"><input id="nv" maxlength="200" autocomplete="off" aria-labelledby="nh"><button class="go">ตกลง</button></form></dialog>
+<dialog id="d-tpl"><h2>เริ่มจากแม่แบบ</h2><div id="tlist"></div></dialog>
+<dialog id="d-put"><h2>ใส่ในรูป</h2><button class="m" data-put="door">ประตู</button><button class="m" data-put="win">หน้าต่าง</button><button class="m" data-put="arrow">ลูกศร</button><button class="m" data-put="label">ข้อความ</button></dialog>
 <dialog id="d-kind"><h2>เปลี่ยนเป็น</h2><button class="m" data-as="line">เส้นตรง</button><button class="m" data-as="rect">สี่เหลี่ยม</button><button class="m" data-as="oval">วงกลม</button><button class="m" data-as="poly">หลายเหลี่ยม</button><button class="m" data-as="free">ลายที่วาดเดิม</button></dialog>
 <input id="f-cam" type="file" accept="image/*" capture="environment" hidden><input id="f-img" type="file" accept="image/*" multiple hidden>
+<div id="lk" hidden><div id="lkt"></div><div id="lkd"></div><div id="lkm" aria-live="polite"></div><div id="lkp"></div><div><button id="lkok" class="go">ตกลง</button> <button id="lkx">ยกเลิก</button><button id="lkf" class="dimt">ลืม PIN</button></div></div>
 <div id="toast" role="status" hidden></div><div id="print"></div>
-<script src="shapes.js"></script><script src="reader.js"></script><script src="store.js"></script><script src="draw.js"></script><script src="photo.js"></script><script src="voice.js"></script><script src="app.js"></script>
+<script src="shapes.js"></script><script src="reader.js"></script><script src="store.js"></script><script src="draw.js"></script><script src="photo.js"></script><script src="voice.js"></script><script src="app.js"></script><script src="extras.js"></script>
 </body>
 </html>
