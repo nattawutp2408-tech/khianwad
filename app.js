@@ -9,10 +9,11 @@ document.querySelectorAll('[data-ic]').forEach(e => e.insertAdjacentHTML('afterb
 /* ---------- เปลี่ยนหน้า ปุ่มย้อนกลับของเครื่องใช้ได้ ---------- */
 let view = 'list', cur = null, filter = '';
 function show(v) {
-  if ((v === 'note' && !cur) || (v === 'draw' && !D)) v = cur ? 'note' : 'list';
+  if ((v === 'note' && !cur) || (v === 'draw' && !D) || (v === 'photo' && !F)) v = cur ? 'note' : 'list';
   if (view === 'draw' && v !== 'draw') endDraw();
-  if (cur && v !== 'note' && v !== 'draw') leaveNote();
-  view = v; for (const k of ['list', 'note', 'draw', 'set']) $('v-' + k).hidden = k !== v;
+  if (view === 'photo' && v !== 'photo') endPhoto();
+  if (cur && !['note', 'draw', 'photo'].includes(v)) leaveNote();
+  view = v; for (const k of ['list', 'note', 'draw', 'photo', 'set']) $('v-' + k).hidden = k !== v;
   if (v === 'list') drawList(); if (v === 'note') { renderNote(); paint(); } if (v === 'set') openSettings();
 }
 function go(v) { window.history.pushState({ v }, ''); show(v); }
@@ -21,6 +22,7 @@ document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => window.h
 
 /* ---------- รายการบันทึก ---------- */
 function drawList() {
+  remind();
   const tags = [...new Set(DB.notes.flatMap(n => n.tags))].sort((a, b) => a.localeCompare(b, 'th')); if (!tags.includes(filter)) filter = '';
   $('tags').hidden = !tags.length; $('tags').innerHTML = ['', ...tags].map(t => `<button data-t="${esc(t)}" aria-pressed="${t === filter}">${esc(t || 'ทั้งหมด')}</button>`).join('');
   const q = $('q').value.trim().toLowerCase();
@@ -32,6 +34,16 @@ function drawList() {
     return `<button class="item" data-o="${esc(n.id)}"><span class="tx"><b>${n.pin ? icon('pin') : ''}${esc(head.slice(0, 80))}</b>${txt.length ? `<span class="sn">${esc(txt.join(' ').slice(0, 160))}</span>` : ''}<span class="meta">${new Date(n.t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}${ck.length ? `<span>${icon('check')}${ck.filter(b => b.done).length}/${ck.length}</span>` : ''}${has}</span></span>${pic ? `<img class="th" data-m="${esc(pic.m)}" alt="">` : dr ? drawSvg(dr, 'th', true) : ''}</button>`;
   }).join('') || `<p class="none">${q || filter ? 'ไม่พบบันทึกที่ค้นหา' : 'ยังไม่มีบันทึก กด จดใหม่ เพื่อเริ่ม'}</p>`;
   fillImgs($('list'));
+}
+const DAY = 86400000;
+function remind() { // เตือนเมื่อมีบันทึกที่แก้หลังสำรองครั้งล่าสุด และเกิน 7 วัน
+  const from = DB.backed || DB.since, days = Math.floor((Date.now() - from) / DAY), on = days >= 7 && Date.now() > DB.snooze && DB.notes.some(n => n.t > DB.backed);
+  $('remind').hidden = !on; if (on) $('rtext').textContent = DB.backed ? `ไม่ได้สำรองข้อมูลมา ${days} วัน` : 'ยังไม่เคยสำรองข้อมูล ถ้าเครื่องเสียบันทึกจะหาย';
+}
+$('rgo').onclick = async () => { if (await backup()) { toast('สำรองข้อมูลแล้ว'); remind(); } else toast('ยังไม่ได้สำรอง'); };
+$('rno').onclick = () => { DB.snooze = Date.now() + DAY; save(); remind(); };
+async function backup() {
+  try { const t = Date.now(), b = await backupBlob(); if (!await give([new File([b], `khianwad-backup-${stamp()}.json`, { type: 'application/json' })])) return false; DB.backed = t; await flush(); return true; } catch { return false; }
 }
 const fillImgs = el => el.querySelectorAll('img[data-m]').forEach(async i => { const u = await urlOf(i.dataset.m); if (u) i.src = u; else i.alt = 'ไม่พบรูป'; });
 $('tags').onclick = e => { const b = e.target.closest('button'); if (b) { filter = b.dataset.t; drawList(); } };
@@ -92,7 +104,7 @@ function textHtml(b) {
 function blockHtml(b) {
   if (isW(b)) return `<div class="bl ${b.k} ${b.done ? 'done' : ''}" data-b="${b.id}">${b.k === 'check' ? `<button class="box" data-tick aria-pressed="${b.done}" aria-label="ทำแล้ว">${icon(b.done ? 'check' : 'empty')}</button>` : ''}<div class="t">${textHtml(b)}</div></div>`;
   const x = `<button class="rm" data-rm aria-label="ลบ">${icon('x')}</button>`;
-  if (b.k === 'img') return `<div class="bl med" data-b="${b.id}"><img data-m="${b.m}" alt="รูปถ่าย">${x}</div>`;
+  if (b.k === 'img') return `<div class="bl med" data-b="${b.id}"><button class="ph0" data-photo aria-label="เปิดรูปและวาดบนรูป"${b.w ? ` style="aspect-ratio:${b.w}/${b.h}"` : ''}><img data-m="${b.m}" alt="รูปถ่าย">${marksSvg(b)}</button>${x}</div>`;
   if (b.k === 'audio') return `<div class="bl med au" data-b="${b.id}"><button data-play aria-label="เล่นหรือหยุดเสียง">${icon('play')}</button><input type="range" min="0" max="${Math.max(1, b.dur)}" step="0.1" value="0" aria-label="ตำแหน่งเสียง"><span class="tm">0:00 / ${clock(b.dur)}</span>${x}</div>`;
   return `<div class="bl med" data-b="${b.id}"><button class="dw" data-draw aria-label="แก้รูปวาด">${b.shapes.length ? drawSvg(b, 'pic') : 'รูปวาดว่าง แตะเพื่อวาด'}</button>${x}</div>`;
 }
@@ -238,7 +250,7 @@ $('blocks').onclick = e => {
   if (e.target.closest('[data-rm]')) { if (b.k === 'audio') { if (rec) return toast('หยุดอัดเสียงก่อน'); if (playing?.id === b.id) { player.pause(); playing = null; } } const u = snapshot(); cur.blocks = cur.blocks.filter(x => x !== b); if (act === b.id) act = null; touch(); renderNote(); return toast('ลบแล้ว', u); }
   if (e.target.closest('[data-play]')) return play(b);
   if (e.target.closest('[data-draw]')) { commit(); D = b; go('draw'); startDraw(b); return; }
-  if (b.k === 'img' && e.target.tagName === 'IMG') { $('big').src = e.target.src; return $('d-img').showModal(); }
+  if (e.target.closest('[data-photo]')) { commit(); F = b; go('photo'); startPhoto(b); return; }
   if (!isW(b)) return;
   const w = e.target.closest('[data-f]'); commit(); act = b.id; pos = null; tgt = null;
   if (w) return wordMenu(b, +w.dataset.f);
@@ -273,11 +285,12 @@ $('a-check').onclick = () => {
 };
 for (const [a, f] of [['a-cam', 'f-cam'], ['a-img', 'f-img']]) {
   $(a).onclick = () => { $('d-add').close(); $(f).click(); };
-  $(f).onchange = async () => { const l = [...$(f).files], n = cur; $(f).value = ''; for (const x of l) try { const m = uid(); await media.put(m, await shrink(x)); if (cur !== n) return; addBlock({ id: uid(), k: 'img', m }); } catch { toast('ใส่รูปนี้ไม่ได้ ไฟล์อาจเสียหรือที่เก็บเต็ม'); } };
+  $(f).onchange = async () => { const l = [...$(f).files], n = cur; $(f).value = ''; for (const x of l) try { const b = await keepPhoto(x); if (cur !== n) return; addBlock(b); } catch { toast('ใส่รูปนี้ไม่ได้ ไฟล์อาจเสียหรือที่เก็บเต็ม'); } };
 }
+async function keepPhoto(f) { const r = await shrink(f), m = uid(); await media.put(m, r.b); return { id: uid(), k: 'img', m, w: r.w, h: r.h, marks: [] }; }
 async function shrink(f) {
   const i = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k);
-  c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); i.close(); return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(), 'image/jpeg', 0.82));
+  c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); i.close(); return new Promise((ok, no) => c.toBlob(b => b ? ok({ b, w: c.width, h: c.height }) : no(), 'image/jpeg', 0.82));
 }
 function tagMenu() {
   const all = [...new Set(['งาน', 'บ้าน', ...DB.notes.flatMap(n => n.tags)])];
@@ -289,38 +302,51 @@ $('tf').onsubmit = e => { e.preventDefault(); const t = $('tn').value.trim().sli
 $('a-tag').onclick = () => { $('d-add').close(); tagMenu(); }; $('ntags').onclick = tagMenu;
 
 /* ---------- เมนู ⋯ ---------- */
-$('menu').onclick = () => { if (typing) endType(); commit(); $('m-pin').textContent = cur.pin ? 'เลิกปักหมุด' : 'ปักหมุดไว้บนสุด'; $('m-lang').textContent = `ภาษาลายมือและเสียง: ${DB.lang === 'th' ? 'ไทย' : 'อังกฤษ'}`; $('m-png').hidden = !cur.blocks.some(b => b.k === 'draw' && b.shapes.length); $('d-menu').showModal(); };
+$('menu').onclick = () => { if (typing) endType(); commit(); $('m-pin').textContent = cur.pin ? 'เลิกปักหมุด' : 'ปักหมุดไว้บนสุด'; $('m-lang').textContent = `ภาษาลายมือและเสียง: ${DB.lang === 'th' ? 'ไทย' : 'อังกฤษ'}`; $('m-png').hidden = !cur.blocks.some(b => b.k === 'img' || b.k === 'draw' && b.shapes.length); $('d-menu').showModal(); };
 const item = (id, f) => { $(id).onclick = () => { $('d-menu').close(); f(); }; };
 const full = () => [cur.title, noteText(cur)].filter(Boolean).join('\n');
 item('m-pin', () => { cur.pin = !cur.pin; save(); toast(cur.pin ? 'ปักหมุดแล้ว' : 'เลิกปักหมุดแล้ว'); });
 item('m-tag', tagMenu);
 item('m-copy', async () => { try { await navigator.clipboard.writeText(full()); toast('คัดลอกข้อความแล้ว'); } catch { toast('คัดลอกไม่ได้'); } });
 item('m-share', async () => { if (!navigator.share) return toast('เครื่องนี้แชร์ไม่ได้ ใช้คัดลอกแทน'); try { await navigator.share({ text: full() }); } catch (e) { if (e.name !== 'AbortError') toast('แชร์ไม่ได้'); } });
-item('m-png', async () => { try { const f = []; for (const b of cur.blocks) if (b.k === 'draw' && b.shapes.length) f.push(new File([await drawPng(b)], `sketch-${stamp()}-${f.length + 1}.png`, { type: 'image/png' })); await give(f); } catch { toast('ส่งออกรูปไม่ได้'); } });
+item('m-png', async () => { try { const f = []; for (const b of cur.blocks) if (b.k === 'img') f.push(new File([await photoBlob(b)], `photo-${stamp()}-${f.length + 1}.jpg`, { type: 'image/jpeg' })); else if (b.k === 'draw' && b.shapes.length) f.push(new File([await drawPng(b)], `sketch-${stamp()}-${f.length + 1}.png`, { type: 'image/png' })); await give(f); } catch { toast('ส่งออกรูปไม่ได้'); } });
 item('m-lang', () => { DB.lang = DB.lang === 'th' ? 'en' : 'th'; save(); toast(`เปลี่ยนเป็นภาษา${DB.lang === 'th' ? 'ไทย' : 'อังกฤษ'}แล้ว`); });
 item('m-pdf', async () => {
-  const h = []; for (const b of cur.blocks) h.push(isW(b) ? `<p>${b.k === 'check' ? (b.done ? '☑ ' : '☐ ') : ''}${esc(b.text)}</p>` : b.k === 'img' ? `<img src="${await urlOf(b.m)}">` : b.k === 'draw' && b.shapes.length ? drawSvg(b, '').replace(/var\(--(ink|bt|dim)\)/g, '#111') : b.k === 'audio' ? `<p>[เสียง ${clock(b.dur)}]</p>` : '');
+  const h = []; for (const b of cur.blocks) h.push(isW(b) ? `<p>${b.k === 'check' ? (b.done ? '☑ ' : '☐ ') : ''}${esc(b.text)}</p>` : b.k === 'img' ? await photoBlob(b).then(x => `<img src="${URL.createObjectURL(x)}">`, () => '') : b.k === 'draw' && b.shapes.length ? drawSvg(b, '').replace(/var\(--(ink|bt|dim)\)/g, '#111') : b.k === 'audio' ? `<p>[เสียง ${clock(b.dur)}]</p>` : '');
   $('print').innerHTML = `<h1>${esc(cur.title || 'บันทึก')}</h1>${h.join('')}`; await Promise.all([...$('print').querySelectorAll('img')].map(i => i.decode().catch(() => {}))); window.print();
 });
 item('m-del', () => { const n = cur; leaveNote(); DB.notes = DB.notes.filter(x => x !== n); save(); window.history.back(); toast('ลบบันทึกแล้ว', () => { DB.notes.push(n); save(); if (view === 'list') drawList(); }); });
 
 /* ---------- ตั้งค่า ---------- */
-async function openSettings() { $('words').value = DB.words.join('\n'); $('smsg').textContent = ''; try { const e = await navigator.storage.estimate(); $('used').textContent = `ใช้ที่เก็บไป ${(e.usage / 1048576).toFixed(1)} MB`; } catch { $('used').textContent = ''; } }
+async function openSettings() { $('words').value = DB.words.join('\n'); $('smsg').textContent = ''; lastBak(); try { const e = await navigator.storage.estimate(); $('used').textContent = `ใช้ที่เก็บไป ${(e.usage / 1048576).toFixed(1)} MB`; } catch { $('used').textContent = ''; } }
 $('words').oninput = () => { setWords($('words').value.split('\n')); save(); };
-$('bak').onclick = async () => { $('smsg').textContent = 'กำลังเตรียมไฟล์…'; try { const b = await backupBlob(); $('smsg').textContent = await give([new File([b], `khianwad-backup-${stamp()}.json`, { type: 'application/json' })]) ? `สำรอง ${DB.notes.length} บันทึกแล้ว` : 'ยังไม่ได้สำรอง'; } catch { $('smsg').textContent = 'สำรองไม่สำเร็จ ลองอีกครั้ง'; } };
+$('bak').onclick = async () => { $('smsg').textContent = 'กำลังเตรียมไฟล์…'; $('smsg').textContent = await backup() ? `สำรอง ${DB.notes.length} บันทึกแล้ว เก็บไฟล์ไว้นอกเครื่องนี้ด้วย เช่น ใน Google Drive` : 'ยังไม่ได้สำรอง ลองอีกครั้ง'; lastBak(); };
+const lastBak = () => { $('when').textContent = DB.backed ? `สำรองล่าสุด ${new Date(DB.backed).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'ยังไม่เคยสำรอง'; };
 $('imp').onclick = () => $('file').click();
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; $('smsg').textContent = 'กำลังนำเข้า…'; try { const r = await restore(f); $('words').value = DB.words.join('\n'); $('smsg').textContent = `นำเข้าแล้ว เพิ่ม ${r.add} อัปเดต ${r.upd} บันทึก`; catchUp(); } catch { $('smsg').textContent = 'นำเข้าไม่ได้ ไฟล์อาจไม่ใช่ไฟล์สำรองของเขียนวาด หรือที่เก็บเต็ม'; } };
 let ask = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('inst').hidden = false; }); addEventListener('appinstalled', () => { $('inst').hidden = true; });
 $('inst').onclick = async () => { if (!ask) return; ask.prompt(); await ask.userChoice; ask = null; $('inst').hidden = true; };
 
+/* ---------- เปิดจากทางลัด หรือแชร์มาจากแอปอื่น ---------- */
+async function arrive(how) {
+  if (how === 'new') return create('write');
+  if (how === 'rec') { create('voice'); return startVoice('rec'); }
+  if (how !== 'share') return;
+  const c = await caches.open('kw-share'), n = newNote(), info = await c.match('info').then(r => r?.json()).catch(() => null), keys = (await c.keys()).filter(k => /\/file-\d+$/.test(k.url));
+  const text = [info?.text, info?.url].map(T).filter((s, i, a) => s && (i === 0 || !a[0].includes(s))).join('\n'); n.title = T(info?.title).slice(0, 120); if (text) n.blocks.push({ id: uid(), k: 'text', text });
+  for (const k of keys) try { n.blocks.push(await keepPhoto(await (await c.match(k)).blob())); } catch { toast('รับรูปบางไฟล์ไม่ได้'); }
+  await caches.delete('kw-share'); if (!n.title && !n.blocks.length) return toast('ไม่มีข้อความหรือรูปที่รับได้');
+  DB.notes.push(n); save(); openNote(n, ''); toast('เก็บเป็นบันทึกใหม่แล้ว');
+}
+
 /* ---------- เริ่ม ---------- */
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ear) { hush(); vui(); } } else catchUp(); });
 new ResizeObserver(paint).observe($('pad'));
 (async () => {
-  window.history.replaceState({ v: 'list' }, '');
+  const how = new URLSearchParams(location.search).get('go'); window.history.replaceState({ v: 'list' }, '', location.pathname);
   try { await loadAll(); sweep().catch(() => {}); } catch { broken = true; toast('เครื่องนี้ไม่ยอมให้เก็บข้อมูล บันทึกจะหายเมื่อปิดแอป'); }
-  show('list'); navigator.storage?.persist?.(); catchUp();
+  show('list'); navigator.storage?.persist?.(); catchUp(); if (how) arrive(how).catch(() => toast('รับข้อมูลที่แชร์มาไม่ได้'));
   if ('serviceWorker' in navigator) {
     const had = navigator.serviceWorker.controller, t = Date.now();
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && view === 'list' && Date.now() - t < 20000) location.reload(); });

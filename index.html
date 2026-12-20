@@ -67,7 +67,9 @@ header select{min-height:44px;border:1px solid #fff8;border-radius:10px;backgrou
 #v-set .in{flex:1;overflow:auto;padding:16px 18px 40px}#v-set h2{font-size:18px;font-weight:500;margin:22px 0 4px}#v-set h2:first-child{margin-top:0}#v-set p{margin:0 0 10px}#words{width:100%;border:1px solid var(--dim);border-radius:12px;background:none;padding:10px 14px}.go{background:var(--blue);color:#fff;font-weight:500}.so{background:var(--soft)}
 dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink);padding:10px 12px 20px;width:100%;max-width:640px;margin:auto auto 0;max-height:80vh}dialog::backdrop{background:#0008}dialog .m{display:block;width:100%;text-align:start;min-height:52px;font-size:17px}dialog .m .ic{margin-right:14px}dialog h2{font-size:24px;margin:6px 12px 8px;overflow-wrap:anywhere}
 .opts{display:flex;flex-wrap:wrap;gap:8px;padding:0 8px 10px}.opts button{background:var(--soft);font-size:19px;min-height:50px;padding:0 18px}.opts [aria-pressed=true]{background:var(--blue);color:#fff}.bad{color:var(--red)}
-#d-img{max-width:none;max-height:none;width:100vw;height:100%;margin:0;border-radius:0;background:#000;padding:0}#big{width:100%;height:100%;object-fit:contain}#d-img button{position:absolute;right:12px;top:12px;background:#000a;color:#fff;border-radius:22px;padding:0}
+.ph0{display:block;position:relative;width:100%;padding:0;border-radius:0;background:var(--soft);max-height:420px}.ph0 img,.ov{display:block;width:100%;height:100%;object-fit:contain}.ph0 img{max-height:420px;min-height:80px}.ov{position:absolute;inset:0}
+#pboard{flex:1;min-height:0;width:100%;touch-action:none;display:block;background:#14161c}#pmsg{padding:4px 16px;font-size:14px;color:var(--dim)}#psel{display:flex;gap:8px;padding:6px 12px 8px}#psel button{background:var(--soft)}
+#remind{margin:10px 16px 0;padding:10px 14px;border-radius:14px;background:light-dark(#fff0c9,#40340f);flex:none;font-size:16px}#remind div{display:flex;gap:8px;margin-top:6px}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 18px;z-index:9;max-width:92vw;width:max-content;font-size:15px}#toast button{color:inherit;font-weight:700;text-decoration:underline;margin-left:6px}
 #print{display:none}@media print{html,body{height:auto;overflow:visible}body{background:#fff;color:#000}main,#toast{display:none!important}#print{display:block}#print p{white-space:pre-wrap;margin:0 0 8px}#print svg,#print img{display:block;max-width:100%;max-height:60vh;margin:10px 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -77,7 +79,7 @@ dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink
 <main id="v-list">
 <header><h1>บันทึกของฉัน</h1><button id="find" data-ic="search" aria-label="ค้นหา"></button><button id="gear" data-ic="gear" aria-label="ตั้งค่า"></button></header>
 <div id="qbox" hidden><input id="q" type="search" placeholder="ค้นหาในบันทึก" aria-label="ค้นหาในบันทึก"></div>
-<div id="tags" class="chips" hidden></div><div id="list"></div>
+<div id="remind" hidden><span id="rtext"></span><div><button id="rgo" class="go">สำรองตอนนี้</button><button id="rno">เตือนพรุ่งนี้</button></div></div><div id="tags" class="chips" hidden></div><div id="list"></div>
 <div class="fab"><button id="newmic" data-ic="mic" aria-label="จดด้วยเสียง"></button><button id="new" data-ic="plus"> จดใหม่</button></div>
 </main>
 <main id="v-note" hidden>
@@ -93,23 +95,28 @@ dialog{border:0;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink
 <div id="sel" hidden><button id="s-dim" class="go">ใส่ขนาด</button><button id="s-name">ชื่อ</button><button id="s-copy">ทำซ้ำ</button><button id="s-turn">หมุน</button><button id="s-kind">เปลี่ยนทรง</button><button id="s-del" class="bad">ลบ</button></div>
 <div class="bar"><button data-tool="draw">วาด</button><button data-tool="move">เลือก ย้าย</button><button id="undo">ย้อน</button><button id="redo">ทำคืน</button><button id="fit">พอดีจอ</button></div>
 </main>
+<main id="v-photo" hidden>
+<header><button id="pcancel">ยกเลิก</button><h1></h1><button id="pundo">ย้อน</button><button data-back style="font-weight:700">เสร็จ</button></header>
+<svg id="pboard" role="img" aria-label="รูปถ่ายที่วาดทับได้"></svg><div id="pmsg" aria-live="polite"></div>
+<div id="psel" hidden><button id="p-edit"></button><button id="p-del" class="bad">ลบ</button></div>
+<div class="bar"><button data-pt="dim">ขนาด</button><button data-pt="arrow">ลูกศร</button><button data-pt="oval">วง</button><button data-pt="text">ข้อความ</button><button data-pt="pen">ขีดเขียน</button></div>
+</main>
 <main id="v-set" hidden>
 <header><button data-back data-ic="back" aria-label="กลับ"></button><h1>ตั้งค่า</h1></header>
 <div class="in"><button id="inst" class="go" hidden style="width:100%;margin-bottom:16px">ติดตั้งแอปลงเครื่อง</button>
-<h2>สำรองข้อมูล</h2><p class="dimt">บันทึก รูป และเสียงอยู่ในเครื่องนี้เท่านั้น ควรสำรองเป็นระยะ <span id="used"></span></p><button id="bak" class="so">สำรองข้อมูล</button> <button id="imp" class="so">นำเข้า</button><input id="file" type="file" accept=".json,application/json" hidden><p id="smsg" aria-live="polite" class="dimt"></p>
+<h2>สำรองข้อมูล</h2><p class="dimt">บันทึก รูป และเสียงอยู่ในเครื่องนี้เท่านั้น ควรสำรองเป็นระยะ แอปจะเตือนเมื่อเกิน 7 วัน<br><span id="when"></span> <span id="used"></span></p><button id="bak" class="so">สำรองข้อมูล</button> <button id="imp" class="so">นำเข้า</button><input id="file" type="file" accept=".json,application/json" hidden><p id="smsg" aria-live="polite" class="dimt"></p>
 <h2><label for="words">คำที่ใช้บ่อย</label></h2><p class="dimt">บรรทัดละคำ แอปจะเลือกคำเหล่านี้ก่อนเมื่ออ่านลายมือ</p><textarea id="words" rows="8"></textarea>
-<h2>ความเป็นส่วนตัว</h2><p class="dimt">ลายมือที่เขียนและเสียงแบบพูดเป็นข้อความถูกส่งให้ Google แปลง ส่วนเสียงที่อัดเก็บ รูปถ่าย และรูปวาดไม่ถูกส่งออกจากเครื่อง</p><p class="dimt">รุ่น 4</p></div>
+<h2>ความเป็นส่วนตัว</h2><p class="dimt">ลายมือที่เขียนและเสียงแบบพูดเป็นข้อความถูกส่งให้ Google แปลง ส่วนเสียงที่อัดเก็บ รูปถ่าย และรูปวาดไม่ถูกส่งออกจากเครื่อง</p><p class="dimt">รุ่น 5</p></div>
 </main>
 <dialog id="d-word"><h2 id="wh"></h2><div id="wo" class="opts"></div><button class="m" id="wr">เขียนคำนี้ใหม่</button><button class="m" id="wt2">พิมพ์แก้</button><button class="m" id="wa">เขียนต่อหลังคำนี้</button><button class="m bad" id="wd">ลบคำนี้</button></dialog>
 <dialog id="d-add"><button class="m" id="a-rec" data-ic="wave">อัดเสียง</button><button class="m" id="a-check" data-ic="check">เช็กลิสต์</button><button class="m" id="a-cam" data-ic="cam">ถ่ายรูป</button><button class="m" id="a-img" data-ic="img">เลือกรูปในเครื่อง</button><button class="m" id="a-tag" data-ic="tag">ติดป้าย</button></dialog>
 <dialog id="d-tag"><h2>ติดป้าย</h2><div id="tl" class="opts"></div><form id="tf" style="display:flex;gap:8px;padding:0 8px"><input id="tn" placeholder="ป้ายใหม่" aria-label="ป้ายใหม่" maxlength="30"><button class="go">เพิ่ม</button></form></dialog>
-<dialog id="d-menu"><button class="m" id="m-pin"></button><button class="m" id="m-tag">ติดป้าย</button><button class="m" id="m-copy">คัดลอกข้อความ</button><button class="m" id="m-share">แชร์ข้อความ</button><button class="m" id="m-png">ส่งออกรูปวาด</button><button class="m" id="m-pdf">พิมพ์หรือบันทึกเป็น PDF</button><button class="m" id="m-lang"></button><button class="m bad" id="m-del">ลบบันทึกนี้</button></dialog>
+<dialog id="d-menu"><button class="m" id="m-pin"></button><button class="m" id="m-tag">ติดป้าย</button><button class="m" id="m-copy">คัดลอกข้อความ</button><button class="m" id="m-share">แชร์ข้อความ</button><button class="m" id="m-png">ส่งออกรูปทั้งหมด</button><button class="m" id="m-pdf">พิมพ์หรือบันทึกเป็น PDF</button><button class="m" id="m-lang"></button><button class="m bad" id="m-del">ลบบันทึกนี้</button></dialog>
 <dialog id="d-dim"><h2 id="dq"></h2><form id="df" class="frm"><input id="dv" inputmode="decimal" autocomplete="off" aria-labelledby="dq"><select id="du" aria-label="หน่วย"><option>มม.</option><option>ซม.</option><option>ม.</option></select><button class="go">ตกลง</button></form><div id="de" class="dimt" aria-live="polite"></div></dialog>
-<dialog id="d-name"><h2>ชื่อรูป</h2><form id="nf" class="frm"><input id="nv" maxlength="60" autocomplete="off" aria-label="ชื่อรูป"><button class="go">ตกลง</button></form></dialog>
+<dialog id="d-name"><h2 id="nh"></h2><form id="nf" class="frm"><input id="nv" maxlength="200" autocomplete="off" aria-labelledby="nh"><button class="go">ตกลง</button></form></dialog>
 <dialog id="d-kind"><h2>เปลี่ยนเป็น</h2><button class="m" data-as="line">เส้นตรง</button><button class="m" data-as="rect">สี่เหลี่ยม</button><button class="m" data-as="oval">วงกลม</button><button class="m" data-as="poly">หลายเหลี่ยม</button><button class="m" data-as="free">ลายที่วาดเดิม</button></dialog>
-<dialog id="d-img"><img id="big" alt="รูปถ่าย"><button data-x data-ic="x" aria-label="ปิด"></button></dialog>
 <input id="f-cam" type="file" accept="image/*" capture="environment" hidden><input id="f-img" type="file" accept="image/*" multiple hidden>
 <div id="toast" role="status" hidden></div><div id="print"></div>
-<script src="shapes.js"></script><script src="reader.js"></script><script src="store.js"></script><script src="draw.js"></script><script src="voice.js"></script><script src="app.js"></script>
+<script src="shapes.js"></script><script src="reader.js"></script><script src="store.js"></script><script src="draw.js"></script><script src="photo.js"></script><script src="voice.js"></script><script src="app.js"></script>
 </body>
 </html>

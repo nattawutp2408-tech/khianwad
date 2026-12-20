@@ -174,7 +174,8 @@ const TOOLS = { draw: 'วาดด้วยนิ้ว ใช้สองน�
 function setTool(t) { tool = t; document.querySelectorAll('[data-tool]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tool === t)); hintD(TOOLS[t]); }
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 $('s-dim').onclick = () => { const s = sel(), l = s && sides(s, 1); if (l?.length) askSide(s, (l.find(x => !s.fix?.[x.k]) || l[0]).k); };
-$('s-name').onclick = () => { const s = sel(); if (!s) return; $('nv').value = s.name || ''; $('d-name').showModal(); $('nf').onsubmit = e => { e.preventDefault(); mark(); s.name = $('nv').value.trim().slice(0, 60); touch(); $('d-name').close(); paintD(); }; };
+function askText(title, v, done) { $('nh').textContent = title; $('nv').value = v; $('d-name').showModal(); $('nf').onsubmit = e => { e.preventDefault(); $('d-name').close(); done($('nv').value.trim().slice(0, 200)); }; }
+$('s-name').onclick = () => { const s = sel(); if (s) askText('ชื่อรูป', s.name || '', t => { mark(); sel().name = t.slice(0, 60); touch(); paintD(); }); };
 $('s-copy').onclick = () => { const s = sel(); if (!s) return; mark(); const c = { ...JSON.parse(JSON.stringify(s)), id: Date.now() }; moveBy(c, 24 / cam.z, 24 / cam.z); D.shapes.push(c); touch(); pick(c.id); hintD('ทำซ้ำแล้ว ลากเส้นเพื่อย้าย'); };
 $('s-turn').onclick = () => {
   const s = sel(); if (!s) return; mark(); const b = bounds(s), cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = a => [cx - (a[1] - cy), cy + (a[0] - cx), ...a.slice(2)];
